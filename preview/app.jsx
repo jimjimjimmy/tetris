@@ -127,6 +127,47 @@ const PLAY_W       = COLS * CELL;           // 200
 const PLAY_Y       = 0;                     // play area starts at frame top
 const GAME_2P_H    = ROWS_2P * CELL;        // = 880  -- frame matches play exactly
 const P2_COLOR_2P  = "#4a4a4a";
+
+// ── Layouts ──────────────────────────────────────────────────────────
+// PHONE is the original 402x880 frame. DUO is the unfolded iPhone Duo
+// (Figma 590:12422 in-game, 612:7800 start). Board stays 10 x 44; only
+// pitch and positions change, so game logic is shared. Folding and
+// unfolding swaps the layout without remounting the game.
+const PHONE_LAYOUT = {
+  duo: false, W: FRAME_W, H: GAME_2P_H, stage: { display: "contents" },
+  cell: CELL, playX: PLAY_X, playY: PLAY_Y, lineOff: 0,
+  sidebarX: 320, sidebarW: 82,
+  infoX: 349, infoY: 32, gearX: 349, gearY: 80,
+  pauseX: 353, pauseY: null, nextX: 331, nextY: 764,
+  nextBottom: "max(20px, env(safe-area-inset-bottom))",
+  nextLabelSize: 10, nextLabelTracking: 2, nextLabelDx: 0, nextLabelDy: 0,
+  bracketX: 53, bracketW: 4, capW: 4, stemX: 1, gainX: 265, gainTextX: 273,
+  start: { logoW: 285.405, logoH: 48, logo: 367, mode: 448, dir: 514, diff: 618, icons: 754, dashes: 2 },
+};
+const DUO_LAYOUT = {
+  duo: true, W: 669, H: 951,
+  stage: { position: "absolute", left: 133, top: 35, width: FRAME_W, height: GAME_2P_H },
+  cell: 21, playX: 186, playY: 17, lineOff: -1,
+  // Figma 590:12040: #b1b2b3 in a 90% group, opponent stack a further 20%.
+  lockedOwn: "rgba(177,178,179,0.9)", lockedOpp: "rgba(177,178,179,0.18)",
+  sidebarX: 581, sidebarW: 88,
+  infoX: 613, infoY: 31, gearX: 613, gearY: 79,
+  pauseX: 617, pauseY: 470, nextX: 595, nextY: 834,
+  nextBottom: "0px",
+  nextLabelSize: 10.881, nextLabelTracking: 2.1762, nextLabelDx: 1, nextLabelDy: -2,
+  bracketX: 174, bracketW: 5, capW: 5, stemX: 2, gainX: 405, gainTextX: 413,
+  start: { logoW: 220, logoH: 37, logo: 392, mode: 433, dir: 513, diff: 602, icons: 754, dashes: 9, trim: true },
+};
+// Folded Duo: same design scaled down, with the top icons moved below the
+// camera cutout. H matches the outer screen (466x678) so the background fills it.
+const DUO_FOLDED_LAYOUT = { ...DUO_LAYOUT, H: 973, infoY: 100, gearY: 148 };
+const LayoutContext = React.createContext(PHONE_LAYOUT);
+const useLayout = () => React.useContext(LayoutContext);
+// Screens with no Duo design keep their 402x880 content, centered over a
+// full-bleed background. On phones this wrapper has no layout effect.
+function Stage({ children }) {
+  return <div style={useLayout().stage}>{children}</div>;
+}
 const DEMO_DURATION_S = 300;
 const WINS_TO_WIN  = 2;   // best-of-3: first player to reach this wins the set
 
@@ -690,6 +731,7 @@ async function shareRoomCode(code) {
 // ============================================================
 
 function BoardViewport({ grid, boundary, startRow, endRow, animateBoundary, showBoundary = true }) {
+  const CELL = useLayout().cell;
   const visRows = endRow - startRow;
   // Cell content (the filled box) is 16x16 inside the 20x20 grid slot --
   // 2px gap on each side, matching Figma's `p-[2px]` on every Box. The
@@ -698,7 +740,7 @@ function BoardViewport({ grid, boundary, startRow, endRow, animateBoundary, show
   return (
     <div style={{
       position: "relative",
-      width: PLAY_W,
+      width: COLS * CELL,
       height: visRows * CELL,
       overflow: "hidden",
     }}>
@@ -711,7 +753,7 @@ function BoardViewport({ grid, boundary, startRow, endRow, animateBoundary, show
             <div key={ri * COLS + c} style={{
               position: "absolute",
               left: c * CELL + INSET, top: ri * CELL + INSET,
-              width: CELL - 2 * INSET, height: CELL - 2 * INSET,
+              width: 16, height: 16,
               background: color,
             }} />
           );
@@ -773,8 +815,10 @@ function CompactNext({ type, color = NEXT_PIECE_COLOR }) {
 // ============================================================
 
 function BgVignette() {
+  const { duo } = useLayout();
   return (
     <svg width="402" height="874" viewBox="0 0 402 874" fill="none"
+      preserveAspectRatio={duo ? "none" : undefined}
       xmlns="http://www.w3.org/2000/svg"
       style={{position:"absolute",inset:0,pointerEvents:"none",width:"100%",height:"100%"}}>
       <rect opacity="0.5" y="0.5" width="402" height="874" fill="url(#bv_g0)"/>
@@ -812,8 +856,8 @@ const ArrowL = ({opacity=1}) => (
 // orange wordmark at 285.405 x 48 (viewBox 284.114 x 46.7568), #FF6600.
 // Replaced the Arch Rival two-line lockup on 2026-07-04 to match the new
 // App Store name.
-const RivalLogo = () => (
-  <svg width="285.405" height="48" viewBox="0 0 284.114 46.7568" fill="none"
+const RivalLogo = ({ width = 285.405, height = 48 }) => (
+  <svg width={width} height={height} viewBox="0 0 284.114 46.7568" fill="none"
     style={{display:"block"}} xmlns="http://www.w3.org/2000/svg">
     <path d="M81.6094 0.223633L105.98 31.2568L130.351 0.223633H142.473L105.98 46.7568L69.4561 0.223633H81.6094ZM49.3135 9.81152H9.54492V46.5654H0V0.223633H49.3135V9.81152ZM215.043 46.5654H202.89L178.551 15.501L154.181 46.5654H142.027L178.551 0L215.043 46.5654ZM244.345 36.9775H284.114V46.5654H234.8V0.223633H244.345V36.9775Z" fill="#FF6600"/>
   </svg>
@@ -1174,6 +1218,7 @@ function useSettings() {
 }
 
 function SettingsScreen({ settings, onUpdate, onClose, initialSection, exiting }) {
+  const L = useLayout();
   const inter = "'Inter', sans-serif";
 
   const secLabel = {
@@ -1198,7 +1243,7 @@ function SettingsScreen({ settings, onUpdate, onClose, initialSection, exiting }
   return (
     <div style={{
       position: "absolute", inset: 0,
-      width: FRAME_W, height: GAME_2P_H,
+      width: L.W, height: L.H,
       background: "#212223",
       zIndex: 100,
       userSelect: "none", WebkitUserSelect: "none",
@@ -1213,6 +1258,7 @@ function SettingsScreen({ settings, onUpdate, onClose, initialSection, exiting }
         backgroundSize: "20px 20px",
       }} />
       <BgVignette />
+      <Stage>
 
       {/* Title -- Figma 324:6587, y:106 (aligned with Instructions title) */}
       <div style={{
@@ -1381,6 +1427,7 @@ function SettingsScreen({ settings, onUpdate, onClose, initialSection, exiting }
         letterSpacing: 2, color: "rgba(255,255,255,0.2)",
         pointerEvents: "none",
       }}>{APP_VERSION} ({APP_BUILD_NUMBER})</div>
+      </Stage>
     </div>
   );
 }
@@ -1388,6 +1435,7 @@ function SettingsScreen({ settings, onUpdate, onClose, initialSection, exiting }
 // Instructions / How-to-Play overlay (Figma 358:6362). Same overlay chrome as
 // SettingsScreen (grid + vignette, driftIn stagger in, driftOutRight out).
 function InstructionsScreen({ onClose, exiting }) {
+  const L = useLayout();
   const inter = "'Inter', sans-serif";
   const secLabel = {
     fontFamily: inter, fontSize: 12, fontWeight: 600,
@@ -1404,7 +1452,7 @@ function InstructionsScreen({ onClose, exiting }) {
   return (
     <div style={{
       position: "absolute", inset: 0,
-      width: FRAME_W, height: GAME_2P_H,
+      width: L.W, height: L.H,
       background: "#212223",
       zIndex: 100,
       userSelect: "none", WebkitUserSelect: "none",
@@ -1419,6 +1467,7 @@ function InstructionsScreen({ onClose, exiting }) {
         backgroundSize: "20px 20px",
       }} />
       <BgVignette />
+      <Stage>
 
       {/* Title -- Figma 358:6532, y:106 (aligned with Settings title) */}
       <div style={{
@@ -1487,6 +1536,7 @@ function InstructionsScreen({ onClose, exiting }) {
           >Done</div>
         </div>
       </div>
+      </Stage>
     </div>
   );
 }
@@ -1535,6 +1585,7 @@ function writeDriftProbe(snap) {
 }
 
 function TetrisGame2P() {
+  const L = useLayout();
   const [settings, updateSetting] = useSettings();
   const [showSettings, setShowSettings] = React.useState(false);
   const [settingsSection, setSettingsSection] = React.useState(null);
@@ -2833,13 +2884,14 @@ function TetrisGame2P() {
     };
     return (
       <div style={{
-        width: FRAME_W, height: GAME_2P_H,
+        width: L.W, height: L.H,
         background:"#212223", position:"relative", overflow:"hidden",
         fontFamily:"'Inter',sans-serif", color:"#fff",
         userSelect:"none", WebkitUserSelect:"none",
       }}>
         <div style={dg}/>
         <BgVignette/>
+        <Stage>
         {/* "Room" label at 419px */}
         <div style={{
           position:"absolute",left:0,right:0,top:419,
@@ -2867,6 +2919,7 @@ function TetrisGame2P() {
             style={{fontSize:12,fontWeight:600,letterSpacing:"6px",marginRight:"-6px",color:"#fff",textTransform:"uppercase",cursor:"pointer",padding:`${TEXT_HIT_PAD}px 0`,marginTop:-TEXT_HIT_PAD,marginBottom:-TEXT_HIT_PAD}}
           >Menu</span>
         </div>
+        </Stage>
       </div>
     );
   }
@@ -2888,13 +2941,14 @@ function TetrisGame2P() {
     const n = Math.max(1, state.countdownLeft);
     return (
       <div style={{
-        width: FRAME_W, height: GAME_2P_H,
+        width: L.W, height: L.H,
         background:"#212223", position:"relative", overflow:"hidden",
         fontFamily:"'Inter',sans-serif", color:"#fff",
         userSelect:"none", WebkitUserSelect:"none",
       }}>
         <div style={dg}/>
         <BgVignette/>
+        <Stage>
         {/* "Start in" label at 419px (Figma 382:6363) */}
         <div style={{
           position:"absolute",left:0,right:0,top:419,
@@ -2915,6 +2969,7 @@ function TetrisGame2P() {
           <span style={{fontSize:16,letterSpacing:"3.2px",opacity:0.2}}>{"←"}</span>
           {[0.3,0.2,0.1].map((o,i)=><span key={"cr"+i} style={{fontWeight:400,fontSize:12,letterSpacing:"2.4px",opacity:o}}>-</span>)}
         </div>
+        </Stage>
       </div>
     );
   }
@@ -2935,7 +2990,7 @@ function TetrisGame2P() {
     const di = (n) => ({ animation: navExiting ? `driftOutRight ${TRANSITION_MS}ms ease both` : `driftIn ${TRANSITION_MS}ms ease ${n*45}ms both` });
     return (
       <div style={{
-        width: FRAME_W, height: GAME_2P_H,
+        width: L.W, height: L.H,
         background: "#212223",
         position: "relative", overflow: "hidden",
         fontFamily: "'Inter', sans-serif",
@@ -2945,6 +3000,7 @@ function TetrisGame2P() {
         {/* Background stays STATIC (no slide) -- only the content animates. */}
         <div style={driftGrid} />
         <BgVignette/>
+        <Stage>
 
         {/* BACK button top-left per Figma 269:7678. Chevron reuses the
             Win/Lose result-row arrow (ArrowL) instead of a unicode arrow. */}
@@ -3077,6 +3133,7 @@ function TetrisGame2P() {
           }}>Waiting for opponent<span>.</span><span style={{animation:"ellipDot2 1.2s linear infinite"}}>.</span><span style={{animation:"ellipDot3 1.2s linear infinite"}}>.</span></div>
         )}
 
+        </Stage>
       </div>
     );
   }
@@ -3100,14 +3157,14 @@ function TetrisGame2P() {
         display:"flex", gap:16, alignItems:"center", justifyContent:"center",
         color:"#fff", textTransform:"uppercase",
       }}>
-        {[0,1].map(i=><span key={"dl"+i} style={{fontSize:12,opacity:0.2}}>-</span>)}
+        {Array.from({length:L.start.dashes},(_,i)=><span key={"dl"+i} style={{fontSize:12,opacity:0.2}}>-</span>)}
         <span style={{fontSize:16,opacity:0.2}}>|</span>
         <span
           onPointerDown={()=>setStartTab("single")}
           onTouchStart={e=>e.stopPropagation()}
           style={{
             fontSize:12, letterSpacing:"6px",
-            fontWeight: startTab==="single" ? 600 : 400,
+            fontWeight: startTab==="single" ? 600 : 400, marginRight: L.start.trim ? -5 : 0,
             opacity: startTab==="single" ? 1 : 0.3,
             cursor:"pointer", padding:"17px 0",
           }}
@@ -3125,13 +3182,13 @@ function TetrisGame2P() {
           onTouchStart={e=>e.stopPropagation()}
           style={{
             fontSize:12, letterSpacing:"6px",
-            fontWeight: startTab==="2players" ? 800 : 400,
+            fontWeight: startTab==="2players" ? 800 : 400, marginRight: L.start.trim ? -5 : 0,
             opacity: startTab==="2players" ? 1 : 0.3,
             cursor:"pointer", padding:"17px 0", whiteSpace:"nowrap",
           }}
         >2 Players</span>
         <span style={{fontSize:16,opacity:0.2}}>|</span>
-        {[0,1].map(i=><span key={"dr"+i} style={{fontSize:12,opacity:0.2}}>-</span>)}
+        {Array.from({length:L.start.dashes},(_,i)=><span key={"dr"+i} style={{fontSize:12,opacity:0.2}}>-</span>)}
       </div>
     );
 
@@ -3145,7 +3202,7 @@ function TetrisGame2P() {
       const di = (n) => ({animation: (navExiting && navMode === "slide") ? `driftOutRight ${TRANSITION_MS}ms ease both` : `${startKey>0?`slideInLeft ${TRANSITION_SLOW_MS}ms`:`driftIn ${TRANSITION_MS}ms`} ease ${n*45}ms both`});
       return (
         <div style={{
-          width: FRAME_W, height: GAME_2P_H,
+          width: L.W, height: L.H,
           background: "#212223",
           position: "relative", overflow: "hidden",
           fontFamily: "'Inter', sans-serif",
@@ -3181,19 +3238,19 @@ function TetrisGame2P() {
           {/* RVAL logo (Figma 396:7487) - box 285.405x48, top 367, centered. */}
           <div style={{
             position:"absolute", left:0, right:0,
-            top:367,
+            top:L.start.logo,
             display:"flex", justifyContent:"center",
             ...di(0),
           }}>
-            <RivalLogo/>
+            <RivalLogo width={L.start.logoW} height={L.start.logoH}/>
           </div>
           {/* Mode toggle at 448px */}
-          <div style={{position:"absolute",left:0,right:0,top:448,display:"flex",justifyContent:"center"}}>
+          <div style={{position:"absolute",left:0,right:0,top:L.start.mode,display:"flex",justifyContent:"center"}}>
             {modeRow}
           </div>
           {/* Code display at 507px */}
           <div style={{
-            position:"absolute", left:0, right:0, top:507,
+            position:"absolute", left:0, right:0, top:L.start.mode+59,
             display:"flex", flexDirection:"column", alignItems:"center", gap:8,
             ...di(1),
           }}>
@@ -3216,7 +3273,7 @@ function TetrisGame2P() {
           </div>
           {/* OR + JOIN WITH CODE at 611px */}
           <div style={{
-            position:"absolute", left:0, right:0, top:611,
+            position:"absolute", left:0, right:0, top:L.start.mode+163,
             display:"flex", flexDirection:"column", alignItems:"center", gap:24,
             ...di(2),
           }}>
@@ -3237,7 +3294,7 @@ function TetrisGame2P() {
           </div>
           {/* Info + Gear icons at 754px -- parity with the Single tab. */}
           <div style={{
-            position:"absolute", left:0, right:0, top:754,
+            position:"absolute", left:0, right:0, top:L.start.icons,
             display:"flex", gap:24, alignItems:"center", justifyContent:"center",
             opacity:0.5, ...di(3),
           }}>
@@ -3281,7 +3338,7 @@ function TetrisGame2P() {
     const di = (n) => ({animation: (navExiting && navMode === "slide") ? `driftOutRight ${TRANSITION_MS}ms ease both` : `${startKey>0?`slideInLeft ${TRANSITION_SLOW_MS}ms`:`driftIn ${TRANSITION_MS}ms`} ease ${n*45}ms both`});
     return (
       <div style={{
-        width: FRAME_W, height: GAME_2P_H,
+        width: L.W, height: L.H,
         background: "#212223",
         position: "relative", overflow: "hidden",
         fontFamily: "'Inter', sans-serif",
@@ -3320,19 +3377,19 @@ function TetrisGame2P() {
         {/* RVAL logo (Figma 396:7487) - box 285.405x48, top 367, centered. */}
         <div style={{
           position:"absolute", left:0, right:0,
-          top:367,
+          top:L.start.logo,
           display:"flex", justifyContent:"center",
           ...di(0),
         }}>
-          <RivalLogo/>
+          <RivalLogo width={L.start.logoW} height={L.start.logoH}/>
         </div>
         {/* Mode toggle at 448px */}
-        <div style={{position:"absolute",left:0,right:0,top:448,display:"flex",justifyContent:"center"}}>
+        <div style={{position:"absolute",left:0,right:0,top:L.start.mode,display:"flex",justifyContent:"center"}}>
           {modeRow}
         </div>
         {/* UP / OR / DN direction arrows at 514px */}
         <div style={{
-          position:"absolute", left:0, right:0, top:514,
+          position:"absolute", left:0, right:0, top:L.start.dir,
           display:"flex", gap:24, alignItems:"flex-start", justifyContent:"center",
           ...di(1),
         }}>
@@ -3369,19 +3426,19 @@ function TetrisGame2P() {
           onPointerDown={()=>openSettings("game")}
           onTouchStart={e=>e.stopPropagation()}
           style={{
-            position:"absolute", left:0, right:0, top:618,
+            position:"absolute", left:0, right:0, top:L.start.diff,
             display:"flex", gap:8, alignItems:"center", justifyContent:"center",
             minHeight:44, cursor:"pointer",
             ...di(2),
           }}>
-          <span style={{fontSize:10,letterSpacing:"5px",opacity:0.5,color:"#fff",textTransform:"uppercase"}}>Difficulty:</span>
-          <span style={{fontSize:10,letterSpacing:"5px",fontWeight:600,color:"#fff",textTransform:"uppercase"}}>{settings.level}</span>
+          <span style={{fontSize:10,letterSpacing:"5px",opacity:0.5,color:"#fff",textTransform:"uppercase",marginRight:L.start.trim?-5:0}}>Difficulty:</span>
+          <span style={{fontSize:10,letterSpacing:"5px",fontWeight:600,color:"#fff",textTransform:"uppercase",marginRight:L.start.trim?-5:0}}>{settings.level}</span>
         </div>
         {/* Music control removed - folded into Sound Fx (Settings). No standalone
             music control on the start screen when the game is not active. */}
         {/* Info + Gear icons at 754px */}
         <div style={{
-          position:"absolute", left:0, right:0, top:754,
+          position:"absolute", left:0, right:0, top:L.start.icons,
           display:"flex", gap:24, alignItems:"center", justifyContent:"center",
           opacity:0.5,
         }}>
@@ -3446,7 +3503,7 @@ function TetrisGame2P() {
   // Human player always gets bright locked color; AI gets dark, regardless of side.
   const humanCell = playerSide === 2 ? CELL_P2 : CELL_P1;
   const aiCell    = playerSide === 2 ? CELL_P1 : CELL_P2;
-  const cellColor = { [CELL_EMPTY]: null, [humanCell]: P1_LOCKED_COLOR, [aiCell]: P2_LOCKED_COLOR };
+  const cellColor = { [CELL_EMPTY]: null, [humanCell]: L.lockedOwn || P1_LOCKED_COLOR, [aiCell]: L.lockedOpp || P2_LOCKED_COLOR };
   const grid = board.map(row => row.map(v => cellColor[v]));
 
   // Ghost piece: a faint preview of where the HUMAN player's active piece
@@ -3485,7 +3542,7 @@ function TetrisGame2P() {
     const lMaxC  = Math.min(COLS - 1, Math.max(...pCells.map(([c]) => c)));
     const topRow = playerSide === 1 ? boundary : 0;
     const botRow = playerSide === 1 ? ROWS_2P : boundary;
-    laneData = { minC: lMinC, maxC: lMaxC, topPx: topRow * CELL, hPx: (botRow - topRow) * CELL };
+    laneData = { minC: lMinC, maxC: lMaxC, topPx: topRow * L.cell, hPx: (botRow - topRow) * L.cell };
   }
 
   // Active pieces -- BOTH players -- render at the same translucent color
@@ -3564,8 +3621,8 @@ function TetrisGame2P() {
   }
   const p2StackRows = _minP2 < boundary ? (boundary - _minP2) : 0;
   const p1StackRows = _maxP1 >= boundary ? (_maxP1 - boundary + 1) : 0;
-  const boundaryY   = PLAY_Y + boundary * CELL;  // y of the boundary line in frame coords
-  const originY     = PLAY_Y + BDY_2P * CELL;    // y of the fixed origin (neutral) line, never moves
+  const boundaryY   = L.playY + boundary * L.cell;  // y of the boundary line in frame coords
+  const originY     = L.playY + BDY_2P * L.cell;    // y of the fixed origin (neutral) line, never moves
 
   // ── Boundary change indicator (one per screen, local-player view) ────
   // Single indicator from the LOCAL player's perspective. Persistent while
@@ -3600,14 +3657,16 @@ function TetrisGame2P() {
     // Text sits at the live boundary, on the LOCAL player's side.
     // P1 territory is below boundary -> text below live line.
     // P2 territory is above boundary -> text above live line.
-    const textTop = (originY + boundaryY) / 2 - 5;  // midpoint between origin and live line, minus half font-height (10px/2)
+    const textTop = L.duo
+      ? (boundaryY < originY ? boundaryY + 4 : boundaryY - 14)
+      : (originY + boundaryY) / 2 - 5;  // midpoint between origin and live line, minus half font-height (10px/2)
     bdyView = { sign, rows, colorHex, dashRgba, bracketTop, bracketH, capTop, textTop };
   }
 
   return (
     <div style={{
-      width: FRAME_W, height: GAME_2P_H,
-      background: "#0a0a0a",
+      width: L.W, height: L.H,
+      background: L.duo ? "#212223" : "#0a0a0a",
       position: "relative",
       overflow: "hidden",
       fontFamily: "monospace",
@@ -3626,6 +3685,32 @@ function TetrisGame2P() {
           Each layer is its own div, ordered in DOM so later siblings stack
           on top -- matching the Figma layer order exactly. */}
 
+      {L.duo ? (
+        <React.Fragment>
+          <div style={{
+            position: "absolute", left: 0, top: 0, width: L.sidebarX, height: L.H,
+            backgroundImage:
+              "linear-gradient(rgba(49,50,51,0.5) 1px, transparent 1px), " +
+              "linear-gradient(90deg, rgba(49,50,51,0.5) 1px, transparent 1px)",
+            backgroundSize: "21px 21px",
+            backgroundPosition: "17px 16px",
+            pointerEvents: "none",
+          }} />
+          <div style={{
+            position: "absolute", left: 0, top: 0, width: L.sidebarX, height: L.H,
+            background:
+              "radial-gradient(ellipse 958px 721px at 290.5px 229.5px, rgba(17,18,19,0.5), rgba(17,18,19,0)), " +
+              "radial-gradient(ellipse 716px 540px at 290px 475.5px, rgba(17,18,19,0.5), rgba(17,18,19,0))",
+            pointerEvents: "none",
+          }} />
+          <div style={{
+            position: "absolute", left: 0, top: 0, width: L.sidebarX, height: L.H,
+            background: "rgba(0,0,0,0.3)",
+            pointerEvents: "none",
+          }} />
+        </React.Fragment>
+      ) : (
+        <React.Fragment>
       {/* (1) 20x20 grid lines across the entire 402x880 frame.
           backgroundPosition: vertical lines at x=1,21,41,...,261,...,321
           (PLAY_X=61 + 20c lands on every vertical line); horizontal lines
@@ -3668,6 +3753,8 @@ function TetrisGame2P() {
         background: "rgba(0, 0, 0, 0.18)",
         pointerEvents: "none",
       }} />
+        </React.Fragment>
+      )}
 
       {/* (4.5) Drift parallax starfield -- NOT part of the Figma 145-3068
           spec; new prototype layer, only rendered when settings.drift is
@@ -3704,6 +3791,13 @@ function TetrisGame2P() {
           DASH_RIGHT_X with ORIGIN_RIGHT_W. When boundary shifts, the
           bdyView block adds colored dashed lines at the live boundary Y
           on both margins, visually distinct from this fixed origin. ── */}
+      {L.duo ? [0, L.gainX].map(x => (
+        <div key={"o"+x} style={{
+          position: "absolute", left: x, top: originY + L.lineOff, width: 176, height: 1,
+          background: "rgba(255,255,255,0.15)", pointerEvents: "none",
+        }} />
+      )) : (
+        <React.Fragment>
       <div style={{
         position: "absolute",
         left: DASH_LEFT_X, top: originY, width: DASH_LEFT_W, height: 1,
@@ -3716,6 +3810,8 @@ function TetrisGame2P() {
         background: ORIGIN_DASH_COLOR,
         pointerEvents: "none",
       }} />
+        </React.Fragment>
+      )}
 
       {/* ── Left-side stack-height brackets (Figma 128-3004 nodes
           135:3922 + 135:3929). Children are positioned with top/bottom
@@ -3725,29 +3821,31 @@ function TetrisGame2P() {
       {p2StackRows > 0 && (
         <div style={{
           position: "absolute",
-          left: BRACKET_X, top: boundaryY - p2StackRows * CELL,
-          width: BRACKET_W, height: p2StackRows * CELL,
+          left: L.bracketX, top: boundaryY + L.lineOff - p2StackRows * L.cell,
+          width: L.bracketW, height: p2StackRows * L.cell,
+          opacity: L.duo ? 0.4 : 1,
           pointerEvents: "none",
           transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}`,
         }}>
           {/* Cap (top) glued to top edge */}
-          <div style={{ position: "absolute", left: 0, top: 0, width: BRACKET_CAP_W, height: 1, background: BRACKET_COLOR }} />
+          <div style={{ position: "absolute", left: 0, top: 0, width: L.capW, height: 1, background: BRACKET_COLOR }} />
           {/* Stem stretches between cap and bottom of wrapper */}
-          <div style={{ position: "absolute", left: BRACKET_STEM_X, top: 1, bottom: 0, width: 1, background: BRACKET_COLOR }} />
+          <div style={{ position: "absolute", left: L.stemX, top: 1, bottom: 0, width: 1, background: BRACKET_COLOR }} />
         </div>
       )}
       {p1StackRows > 0 && (
         <div style={{
           position: "absolute",
-          left: BRACKET_X, top: boundaryY,
-          width: BRACKET_W, height: p1StackRows * CELL,
+          left: L.bracketX, top: boundaryY + L.lineOff,
+          width: L.bracketW, height: p1StackRows * L.cell + (L.duo ? 1 : 0),
+          opacity: L.duo ? 0.4 : 1,
           pointerEvents: "none",
           transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}`,
         }}>
           {/* Stem stretches between top of wrapper and cap */}
-          <div style={{ position: "absolute", left: BRACKET_STEM_X, top: 0, bottom: 1, width: 1, background: BRACKET_COLOR }} />
+          <div style={{ position: "absolute", left: L.stemX, top: 0, bottom: 1, width: 1, background: BRACKET_COLOR }} />
           {/* Cap (bottom) glued to bottom edge */}
-          <div style={{ position: "absolute", left: 0, bottom: 0, width: BRACKET_CAP_W, height: 1, background: BRACKET_COLOR }} />
+          <div style={{ position: "absolute", left: 0, bottom: 0, width: L.capW, height: 1, background: BRACKET_COLOR }} />
         </div>
       )}
 
@@ -3764,6 +3862,15 @@ function TetrisGame2P() {
           the boundary shifts. ── */}
       {bdyView && (
         <React.Fragment>
+          {L.duo ? [0, L.gainX].map(x => (
+            <div key={"l"+x} style={{
+              position: "absolute", left: x, top: boundaryY + L.lineOff, width: 176, height: 1,
+              backgroundImage: `linear-gradient(90deg, ${bdyView.colorHex} 0 5px, transparent 5px 9px)`,
+              backgroundSize: "9px 1px", backgroundRepeat: "repeat-x",
+              opacity: 0.5, pointerEvents: "none", transition: `top ${BRACKET_EASE}`,
+            }} />
+          )) : (
+            <React.Fragment>
           {/* Live boundary dashed line -- left margin. Only shown when boundary
               has shifted (bdyView active) so it never overlaps the solid origin
               stub at neutral. Slides with BRACKET_EASE when boundary moves. */}
@@ -3787,21 +3894,23 @@ function TetrisGame2P() {
             pointerEvents: "none",
             transition: `top ${BRACKET_EASE}`,
           }} />
+            </React.Fragment>
+          )}
           {/* Bracket stem -- 1px wide vertical from origin to live, opacity 0.15 */}
           <div style={{
             position: "absolute",
-            left: GAIN_BRACKET_X + BRACKET_STEM_X, top: bdyView.bracketTop,
+            left: L.gainX + L.stemX, top: bdyView.bracketTop + L.lineOff,
             width: 1, height: bdyView.bracketH,
             background: bdyView.colorHex,
-            opacity: 0.15,
+            opacity: L.duo ? 0.2 : 0.15,
             pointerEvents: "none",
             transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}, background-color 200ms linear`,
           }} />
           {/* Bracket cap -- 4px x 1px horizontal at the LIVE boundary end, opacity 0.5 */}
           <div style={{
             position: "absolute",
-            left: GAIN_BRACKET_X, top: bdyView.capTop,
-            width: BRACKET_CAP_W, height: 1,
+            left: L.gainX, top: bdyView.capTop + L.lineOff,
+            width: L.capW, height: 1,
             background: bdyView.colorHex,
             opacity: 0.5,
             pointerEvents: "none",
@@ -3810,7 +3919,7 @@ function TetrisGame2P() {
           {/* "+N" / "-N" text -- Inter Regular 10/2px, uppercase, opacity 0.5 */}
           <div style={{
             position: "absolute",
-            left: GAIN_TEXT_X, top: bdyView.textTop,
+            left: L.gainTextX, top: bdyView.textTop,
             fontFamily: "'Inter', sans-serif",
             fontWeight: 400,
             fontSize: 10,
@@ -3834,10 +3943,10 @@ function TetrisGame2P() {
           distinct panel. */}
       <div style={{
         position: "absolute",
-        left: SIDEBAR_X, top: 0,
-        width: SIDEBAR_W, height: GAME_2P_H,
+        left: L.sidebarX, top: 0,
+        width: L.sidebarW, height: L.H,
         background: "rgba(17, 18, 19, 0.5)",
-        borderLeft: "1px solid rgba(49, 50, 51, 0.5)",
+        borderLeft: `1px solid rgba(49, 50, 51, ${L.duo ? 0.8 : 0.5})`,
         pointerEvents: "none",
       }} />
 
@@ -3845,14 +3954,14 @@ function TetrisGame2P() {
         <React.Fragment>
           <div style={{
             position: "absolute",
-            left: PLAY_X + laneData.minC * CELL, top: laneData.topPx,
+            left: L.playX + laneData.minC * L.cell, top: L.playY + laneData.topPx,
             width: 1, height: laneData.hPx,
             backgroundImage: `repeating-linear-gradient(to bottom, ${LANE_COLOR} 0px, ${LANE_COLOR} 2px, transparent 2px, transparent 4px)`,
             pointerEvents: "none",
           }} />
           <div style={{
             position: "absolute",
-            left: PLAY_X + (laneData.maxC + 1) * CELL, top: laneData.topPx,
+            left: L.playX + (laneData.maxC + 1) * L.cell, top: L.playY + laneData.topPx,
             width: 1, height: laneData.hPx,
             backgroundImage: `repeating-linear-gradient(to bottom, ${LANE_COLOR} 0px, ${LANE_COLOR} 2px, transparent 2px, transparent 4px)`,
             pointerEvents: "none",
@@ -3864,7 +3973,7 @@ function TetrisGame2P() {
           breathing room above and below for future territory animations. */}
       <div
         ref={playRef}
-        style={{position: "absolute", top: PLAY_Y, left: PLAY_X, width: PLAY_W, height: ROWS_2P * CELL}}
+        style={{position: "absolute", top: L.playY, left: L.playX, width: COLS * L.cell, height: ROWS_2P * L.cell}}
       >
         <BoardViewport
           grid={grid}
@@ -3884,10 +3993,10 @@ function TetrisGame2P() {
       {clearAnim && clearAnim.rows.map(r => (
         <div key={r} style={{
           position: "absolute",
-          left: PLAY_X,
-          top: PLAY_Y + r * CELL,
-          width: PLAY_W,
-          height: CELL,
+          left: L.playX,
+          top: L.playY + r * L.cell,
+          width: COLS * L.cell,
+          height: L.cell,
           background: "rgba(255, 255, 255, 0.7)",
           pointerEvents: "none",
         }} />
@@ -3904,7 +4013,7 @@ function TetrisGame2P() {
         style={{
           position: "absolute",
           top: 0, left: 0,
-          width: SIDEBAR_X, height: GAME_2P_H,
+          width: L.sidebarX, height: L.H,
           background: "transparent",
           touchAction: "none",
         }}
@@ -3941,8 +4050,8 @@ function TetrisGame2P() {
         onTouchStart={e => e.stopPropagation()}
         style={{
         position: "absolute",
-        left: ICON_INFO_X - ICON_HIT_PAD,
-        top: `calc(${ICON_INFO_Y - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
+        left: L.infoX - ICON_HIT_PAD,
+        top: `calc(${L.infoY - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
         width: ICON_SIZE, height: ICON_SIZE, padding: ICON_HIT_PAD,
         color: "#fff", opacity: CHROME_OPACITY,
         cursor: "pointer",
@@ -3956,8 +4065,8 @@ function TetrisGame2P() {
         onTouchStart={e => e.stopPropagation()}
         style={{
           position: "absolute",
-          left: ICON_GEAR_X - ICON_HIT_PAD,
-          top: `calc(${ICON_GEAR_Y - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
+          left: L.gearX - ICON_HIT_PAD,
+          top: `calc(${L.gearY - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
           width: ICON_SIZE, height: ICON_SIZE, padding: ICON_HIT_PAD,
           color: "#fff", opacity: CHROME_OPACITY,
           cursor: "pointer",
@@ -3979,8 +4088,8 @@ function TetrisGame2P() {
         onTouchStart={(e) => e.stopPropagation()}
         style={{
           position: "absolute",
-          left: PAUSE_X + (PAUSE_BAR_W + PAUSE_BAR_GAP + PAUSE_BAR_W) / 2 - 24,
-          top:  PAUSE_Y + PAUSE_BAR_H / 2 - 24,
+          left: L.pauseX + (PAUSE_BAR_W + PAUSE_BAR_GAP + PAUSE_BAR_W) / 2 - 24,
+          top:  (L.pauseY ?? PAUSE_Y) + PAUSE_BAR_H / 2 - 24,
           width: 48, height: 48,
           cursor: "pointer",
         }}
@@ -4017,7 +4126,7 @@ function TetrisGame2P() {
         const oppW  = playerSide===1 ? p2Wins : p1Wins;
         return (
           <div style={{
-            position:"absolute", left:NEXT_X, top: `calc(${NEXT_Y - 36}px - max(20px, env(safe-area-inset-bottom)))`,
+            position:"absolute", left:L.nextX, top: `calc(${L.nextY - 36}px - ${L.nextBottom})`,
             width:NEXT_W, display:"flex", flexDirection:"column", alignItems:"center", gap:4,
           }}>
             <span style={{fontFamily:"'Inter',sans-serif",fontSize:8,fontWeight:600,letterSpacing:"2px",textTransform:"uppercase",color:"#fff",opacity:0.3}}>Series</span>
@@ -4034,15 +4143,16 @@ function TetrisGame2P() {
         );
       })()}
 
-      <div style={{position: "absolute", left: NEXT_X, top: `calc(${NEXT_Y}px - max(20px, env(safe-area-inset-bottom)))`, width: NEXT_W, color: "#fff"}}>
+      <div style={{position: "absolute", left: L.nextX, top: `calc(${L.nextY}px - ${L.nextBottom})`, width: NEXT_W, color: "#fff"}}>
         <div style={{
           width: NEXT_W, height: NEXT_LABEL_H,
           fontFamily: "'Inter', sans-serif",
           fontWeight: 600,
-          fontSize: 10, letterSpacing: 2,
+          fontSize: L.nextLabelSize, letterSpacing: L.nextLabelTracking,
           textAlign: "center",
           textTransform: "uppercase",
           opacity: CHROME_OPACITY,
+          position: "relative", left: L.nextLabelDx, top: L.nextLabelDy,
         }}>Next</div>
         {/* TOP slot -- newest piece (most recently added to the queue) */}
         <div style={{
@@ -4082,6 +4192,7 @@ function TetrisGame2P() {
           }}>
             <div style={dg}/>
             <BgVignette/>
+            <Stage>
             {/* "Connection" label at 419px */}
             <div style={{
               position:"absolute",left:0,right:0,top:419,
@@ -4109,6 +4220,7 @@ function TetrisGame2P() {
                 style={{fontSize:12,fontWeight:600,letterSpacing:"6px",marginRight:"-6px",color:"#fff",textTransform:"uppercase",cursor:"pointer",padding:`${TEXT_HIT_PAD}px 0`,marginTop:-TEXT_HIT_PAD,marginBottom:-TEXT_HIT_PAD}}
               >Menu</span>
             </div>
+            </Stage>
           </div>
         );
       })()}
@@ -4129,6 +4241,7 @@ function TetrisGame2P() {
           }}>
             <div style={dg}/>
             <BgVignette/>
+            <Stage>
             {/* "-> Paused <-" decorative row at 448px */}
             <div style={{
               position:"absolute",left:0,right:0,top:448,
@@ -4186,6 +4299,7 @@ function TetrisGame2P() {
                 style={{fontSize:12,fontWeight:400,letterSpacing:"6px",marginRight:"-6px",color:"rgba(255,255,255,0.3)",textTransform:"uppercase",cursor:"pointer",padding:`${TEXT_HIT_PAD}px 0`,marginTop:-TEXT_HIT_PAD,marginBottom:-TEXT_HIT_PAD}}
               >{state.online ? "Quit" : "Restart"}</span>
             </div>
+            </Stage>
           </div>
         );
       })()}
@@ -4209,6 +4323,7 @@ function TetrisGame2P() {
           }}>
             <div style={dg}/>
             <BgVignette/>
+            <Stage>
             {/* "Opponent" label at 419px (Figma 376:6665) */}
             <div style={{
               position:"absolute",left:0,right:0,top:419,
@@ -4246,6 +4361,7 @@ function TetrisGame2P() {
                 style={{fontSize:12,fontWeight:600,letterSpacing:"6px",marginRight:"-6px",color:"#fff",textTransform:"uppercase",cursor:"pointer",padding:`${TEXT_HIT_PAD}px 0`,marginTop:-TEXT_HIT_PAD,marginBottom:-TEXT_HIT_PAD}}
               >Menu</span>
             </div>
+            </Stage>
           </div>
         );
       })()}
@@ -4334,6 +4450,7 @@ function TetrisGame2P() {
           }}>
             <div style={dg}/>
             <BgVignette/>
+            <Stage>
             {/* "GAME OVER" label (set-over only) */}
             {gameOverLabel && (
               <div style={{
@@ -4373,6 +4490,7 @@ function TetrisGame2P() {
                 >{secondary}</span>
               )}
             </div>
+            </Stage>
           </div>
         );
 
@@ -4452,6 +4570,8 @@ function TetrisGame2P() {
 
 function FullscreenGame() {
   const [scale, setScale] = useState(1);
+  const [layout, setLayout] = useState(PHONE_LAYOUT);
+  const [offsetY, setOffsetY] = useState(0);
 
   useEffect(() => {
     // Scale to fit HEIGHT -- the play area runs from the very top of
@@ -4467,12 +4587,25 @@ function FullscreenGame() {
       const h = (root && root.clientHeight) || window.innerHeight;
       // Pick the smaller scale so the FULL frame always fits inside
       // the viewport; height almost always wins on phones.
-      setScale(Math.min(w / FRAME_W, h / GAME_2P_H));
+      // iPhone Duo, folded (466x678) or unfolded (669x951): both wide but
+      // still portrait, so both scale the Duo design. Other iPhones are
+      // narrower (<=440pt) and landscape desktop windows exceed 0.85.
+      const next = (w >= 450 && w / h > 0.6 && w / h < 0.85) ? (w < 600 ? DUO_FOLDED_LAYOUT : DUO_LAYOUT) : PHONE_LAYOUT;
+      setLayout(next);
+      const k = Math.min(w / next.W, h / next.H);
+      setScale(k);
+      // Center the Duo frame vertically where its ratio differs from the screen.
+      setOffsetY(next.duo ? Math.max(0, (h - next.H * k) / 2) : 0);
     };
     recalc();
+    // Fold/unfold resizes the web view, and on the Duo it can settle after
+    // first paint without a window "resize" event, so watch #root as well.
+    const ro = window.ResizeObserver ? new ResizeObserver(recalc) : null;
+    if (ro) ro.observe(document.getElementById("root"));
     window.addEventListener("resize", recalc);
     window.addEventListener("orientationchange", recalc);
     return () => {
+      if (ro) ro.disconnect();
       window.removeEventListener("resize", recalc);
       window.removeEventListener("orientationchange", recalc);
     };
@@ -4493,10 +4626,14 @@ function FullscreenGame() {
     <div style={{
       transform: `scale(${scale})`,
       transformOrigin: "top center",
-      width: FRAME_W,
-      height: GAME_2P_H,
+      width: layout.W,
+      height: layout.H,
+      flexShrink: 0,
+      marginTop: offsetY,
     }}>
-      <TetrisGame2P />
+      <LayoutContext.Provider value={layout}>
+        <TetrisGame2P />
+      </LayoutContext.Provider>
     </div>
   );
 }

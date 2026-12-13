@@ -25,45 +25,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    func applicationWillResignActive(_ application: UIApplication) {
-        // Stop all audio the instant the phone locks (or app loses focus).
-        // Deactivating the AVAudioSession tears down the audio session entirely,
-        // which (a) silences WKWebView audio and (b) removes the Now Playing
-        // registration BEFORE the lock screen renders -- so no widget appears.
-        // The web layer also pauses BGM on visibilitychange; this is the native
-        // guarantee that fires earlier and covers the lock screen race.
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        do {
-            try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        } catch {
-            print("[audio] session deactivate failed: \(error)")
-        }
-    }
-
-    func applicationDidEnterBackground(_ application: UIApplication) {
-        // Belt-and-suspenders: clear Now Playing again once fully backgrounded.
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-    }
-
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        // Called as part of the transition from the background to the active state; here you can undo many of the changes made on entering the background.
-    }
-
-    func applicationDidBecomeActive(_ application: UIApplication) {
-        // Re-activate the audio session on return so BGM/SFX work again. The web
-        // layer resumes BGM on visibilitychange once this session is live.
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            print("[audio] session reactivate failed: \(error)")
-        }
-    }
-
-    func applicationWillTerminate(_ application: UIApplication) {
-        // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
-    }
-
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         // Called when the app was launched with a url. Feel free to add additional processing here,
         // but if you want the App API to support tracking app url opens, make sure to keep this call
@@ -77,4 +38,58 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+// Scene lifecycle (required by the iOS 27 SDK). UIKit builds the window
+// from Main.storyboard, per the manifest in Info.plist.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    // A URL or user activity that launches the app cold arrives here.
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if !connectionOptions.urlContexts.isEmpty {
+            self.scene(scene, openURLContexts: connectionOptions.urlContexts)
+        }
+        if let activity = connectionOptions.userActivities.first {
+            self.scene(scene, continue: activity)
+        }
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        // Stop all audio the instant the phone locks (or app loses focus).
+        // Deactivating the AVAudioSession silences WKWebView audio and removes
+        // the Now Playing registration BEFORE the lock screen renders. The web
+        // layer also pauses BGM on visibilitychange; this fires earlier.
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        } catch {
+            print("[audio] session deactivate failed: \(error)")
+        }
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        // Belt-and-suspenders: clear Now Playing again once fully backgrounded.
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        // Re-activate the audio session on return so BGM/SFX work again.
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            print("[audio] session reactivate failed: \(error)")
+        }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let url = URLContexts.first?.url else { return }
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url, options: [:])
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    }
 }

@@ -182,6 +182,125 @@ const PLAY_W = COLS * CELL; // 200
 const PLAY_Y = 0; // play area starts at frame top
 const GAME_2P_H = ROWS_2P * CELL; // = 880  -- frame matches play exactly
 const P2_COLOR_2P = "#4a4a4a";
+
+// ── Layouts ──────────────────────────────────────────────────────────
+// PHONE is the original 402x880 frame. DUO is the unfolded iPhone Duo
+// (Figma 590:12422 in-game, 612:7800 start). Board stays 10 x 44; only
+// pitch and positions change, so game logic is shared. Folding and
+// unfolding swaps the layout without remounting the game.
+const PHONE_LAYOUT = {
+  duo: false,
+  W: FRAME_W,
+  H: GAME_2P_H,
+  stage: {
+    display: "contents"
+  },
+  cell: CELL,
+  playX: PLAY_X,
+  playY: PLAY_Y,
+  lineOff: 0,
+  sidebarX: 320,
+  sidebarW: 82,
+  infoX: 349,
+  infoY: 32,
+  gearX: 349,
+  gearY: 80,
+  pauseX: 353,
+  pauseY: null,
+  nextX: 331,
+  nextY: 764,
+  nextBottom: "max(20px, env(safe-area-inset-bottom))",
+  nextLabelSize: 10,
+  nextLabelTracking: 2,
+  nextLabelDx: 0,
+  nextLabelDy: 0,
+  bracketX: 53,
+  bracketW: 4,
+  capW: 4,
+  stemX: 1,
+  gainX: 265,
+  gainTextX: 273,
+  start: {
+    logoW: 285.405,
+    logoH: 48,
+    logo: 367,
+    mode: 448,
+    dir: 514,
+    diff: 618,
+    icons: 754,
+    dashes: 2
+  }
+};
+const DUO_LAYOUT = {
+  duo: true,
+  W: 669,
+  H: 951,
+  stage: {
+    position: "absolute",
+    left: 133,
+    top: 35,
+    width: FRAME_W,
+    height: GAME_2P_H
+  },
+  cell: 21,
+  playX: 186,
+  playY: 17,
+  lineOff: -1,
+  // Figma 590:12040: #b1b2b3 in a 90% group, opponent stack a further 20%.
+  lockedOwn: "rgba(177,178,179,0.9)",
+  lockedOpp: "rgba(177,178,179,0.18)",
+  sidebarX: 581,
+  sidebarW: 88,
+  infoX: 613,
+  infoY: 31,
+  gearX: 613,
+  gearY: 79,
+  pauseX: 617,
+  pauseY: 470,
+  nextX: 595,
+  nextY: 834,
+  nextBottom: "0px",
+  nextLabelSize: 10.881,
+  nextLabelTracking: 2.1762,
+  nextLabelDx: 1,
+  nextLabelDy: -2,
+  bracketX: 174,
+  bracketW: 5,
+  capW: 5,
+  stemX: 2,
+  gainX: 405,
+  gainTextX: 413,
+  start: {
+    logoW: 220,
+    logoH: 37,
+    logo: 392,
+    mode: 433,
+    dir: 513,
+    diff: 602,
+    icons: 754,
+    dashes: 9,
+    trim: true
+  }
+};
+// Folded Duo: same design scaled down, with the top icons moved below the
+// camera cutout. H matches the outer screen (466x678) so the background fills it.
+const DUO_FOLDED_LAYOUT = {
+  ...DUO_LAYOUT,
+  H: 973,
+  infoY: 100,
+  gearY: 148
+};
+const LayoutContext = React.createContext(PHONE_LAYOUT);
+const useLayout = () => React.useContext(LayoutContext);
+// Screens with no Duo design keep their 402x880 content, centered over a
+// full-bleed background. On phones this wrapper has no layout effect.
+function Stage({
+  children
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: useLayout().stage
+  }, children);
+}
 const DEMO_DURATION_S = 300;
 const WINS_TO_WIN = 2; // best-of-3: first player to reach this wins the set
 
@@ -810,6 +929,7 @@ function BoardViewport({
   animateBoundary,
   showBoundary = true
 }) {
+  const CELL = useLayout().cell;
   const visRows = endRow - startRow;
   // Cell content (the filled box) is 16x16 inside the 20x20 grid slot --
   // 2px gap on each side, matching Figma's `p-[2px]` on every Box. The
@@ -818,7 +938,7 @@ function BoardViewport({
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: "relative",
-      width: PLAY_W,
+      width: COLS * CELL,
       height: visRows * CELL,
       overflow: "hidden"
     }
@@ -837,8 +957,8 @@ function BoardViewport({
           position: "absolute",
           left: c * CELL + INSET,
           top: ri * CELL + INSET,
-          width: CELL - 2 * INSET,
-          height: CELL - 2 * INSET,
+          width: 16,
+          height: 16,
           background: color
         }
       });
@@ -908,11 +1028,15 @@ function CompactNext({
 // ============================================================
 
 function BgVignette() {
+  const {
+    duo
+  } = useLayout();
   return /*#__PURE__*/React.createElement("svg", {
     width: "402",
     height: "874",
     viewBox: "0 0 402 874",
     fill: "none",
+    preserveAspectRatio: duo ? "none" : undefined,
     xmlns: "http://www.w3.org/2000/svg",
     style: {
       position: "absolute",
@@ -1005,9 +1129,12 @@ const ArrowL = ({
 // orange wordmark at 285.405 x 48 (viewBox 284.114 x 46.7568), #FF6600.
 // Replaced the Arch Rival two-line lockup on 2026-07-04 to match the new
 // App Store name.
-const RivalLogo = () => /*#__PURE__*/React.createElement("svg", {
-  width: "285.405",
-  height: "48",
+const RivalLogo = ({
+  width = 285.405,
+  height = 48
+}) => /*#__PURE__*/React.createElement("svg", {
+  width: width,
+  height: height,
   viewBox: "0 0 284.114 46.7568",
   fill: "none",
   style: {
@@ -1479,6 +1606,7 @@ function SettingsScreen({
   initialSection,
   exiting
 }) {
+  const L = useLayout();
   const inter = "'Inter', sans-serif";
   const secLabel = {
     fontFamily: inter,
@@ -1517,8 +1645,8 @@ function SettingsScreen({
     style: {
       position: "absolute",
       inset: 0,
-      width: FRAME_W,
-      height: GAME_2P_H,
+      width: L.W,
+      height: L.H,
       background: "#212223",
       zIndex: 100,
       userSelect: "none",
@@ -1533,7 +1661,7 @@ function SettingsScreen({
       backgroundImage: "linear-gradient(rgba(49,50,51,0.3) 1px,transparent 1px)," + "linear-gradient(90deg,rgba(49,50,51,0.3) 1px,transparent 1px)",
       backgroundSize: "20px 20px"
     }
-  }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       left: 44,
@@ -1811,7 +1939,7 @@ function SettingsScreen({
       color: "rgba(255,255,255,0.2)",
       pointerEvents: "none"
     }
-  }, APP_VERSION, " (", APP_BUILD_NUMBER, ")"));
+  }, APP_VERSION, " (", APP_BUILD_NUMBER, ")")));
 }
 
 // Instructions / How-to-Play overlay (Figma 358:6362). Same overlay chrome as
@@ -1820,6 +1948,7 @@ function InstructionsScreen({
   onClose,
   exiting
 }) {
+  const L = useLayout();
   const inter = "'Inter', sans-serif";
   const secLabel = {
     fontFamily: inter,
@@ -1856,8 +1985,8 @@ function InstructionsScreen({
     style: {
       position: "absolute",
       inset: 0,
-      width: FRAME_W,
-      height: GAME_2P_H,
+      width: L.W,
+      height: L.H,
       background: "#212223",
       zIndex: 100,
       userSelect: "none",
@@ -1872,7 +2001,7 @@ function InstructionsScreen({
       backgroundImage: "linear-gradient(rgba(49,50,51,0.3) 1px,transparent 1px)," + "linear-gradient(90deg,rgba(49,50,51,0.3) 1px,transparent 1px)",
       backgroundSize: "20px 20px"
     }
-  }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       left: 44,
@@ -1953,7 +2082,7 @@ function InstructionsScreen({
       userSelect: "none",
       padding: "17px 0"
     }
-  }, "Done"))));
+  }, "Done")))));
 }
 
 // ============================================================
@@ -1975,6 +2104,7 @@ function writeDriftProbe(snap) {
   driftProbeEl.textContent = "DRIFT;phase=" + (s.phase || "") + ";side=" + (s.playerSide == null ? "0" : s.playerSide) + ";p1x=" + (s.p1x != null ? s.p1x : "-") + ";p1rot=" + (s.p1rot != null ? s.p1rot : "-") + ";p2x=" + (s.p2x != null ? s.p2x : "-") + ";p2rot=" + (s.p2rot != null ? s.p2rot : "-") + ";p1t=" + (s.p1type || "-") + ";p2t=" + (s.p2type || "-") + ";p1n=" + (s.p1n || "-") + ";p2n=" + (s.p2n || "-") + ";p1c=" + (s.p1c != null ? s.p1c : "-") + ";p2c=" + (s.p2c != null ? s.p2c : "-") + ";bdy=" + (s.boundary != null ? s.boundary : "-") + ";l1=" + (s.p1Lines != null ? s.p1Lines : "-") + ";l2=" + (s.p2Lines != null ? s.p2Lines : "-") + ";set=" + (s.showSettings ? "1" : "0") + ";lvl=" + (s.level != null ? s.level : "-") + ";sfx=" + (s.sfxOn ? "1" : "0") + ";hap=" + (s.hapOn ? "1" : "0") + ";vol=" + (s.vol != null ? s.vol : "-") + ";paused=" + (s.paused ? "1" : "0") + ";over=" + (s.phase === "over" ? "1" : "0") + ";tap=" + a.tap + ";left=" + a.left + ";right=" + a.right + ";up=" + a.up + ";down=" + a.down + ";soft=" + a.soft;
 }
 function TetrisGame2P() {
+  const L = useLayout();
   const [settings, updateSetting] = useSettings();
   const [showSettings, setShowSettings] = React.useState(false);
   const [settingsSection, setSettingsSection] = React.useState(null);
@@ -3768,8 +3898,8 @@ function TetrisGame2P() {
     };
     return /*#__PURE__*/React.createElement("div", {
       style: {
-        width: FRAME_W,
-        height: GAME_2P_H,
+        width: L.W,
+        height: L.H,
         background: "#212223",
         position: "relative",
         overflow: "hidden",
@@ -3780,7 +3910,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -3867,7 +3997,7 @@ function TetrisGame2P() {
         marginTop: -TEXT_HIT_PAD,
         marginBottom: -TEXT_HIT_PAD
       }
-    }, "Menu")));
+    }, "Menu"))));
   }
 
   // Online = "Enter Code" screen -- join with a 4-letter code.
@@ -3887,8 +4017,8 @@ function TetrisGame2P() {
     const n = Math.max(1, state.countdownLeft);
     return /*#__PURE__*/React.createElement("div", {
       style: {
-        width: FRAME_W,
-        height: GAME_2P_H,
+        width: L.W,
+        height: L.H,
         background: "#212223",
         position: "relative",
         overflow: "hidden",
@@ -3899,7 +4029,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -3963,7 +4093,7 @@ function TetrisGame2P() {
         letterSpacing: "2.4px",
         opacity: o
       }
-    }, "-"))));
+    }, "-")))));
   }
   if (phase === "online") {
     const isWaiting = state.onlineStatus === "waiting";
@@ -3983,8 +4113,8 @@ function TetrisGame2P() {
     });
     return /*#__PURE__*/React.createElement("div", {
       style: {
-        width: FRAME_W,
-        height: GAME_2P_H,
+        width: L.W,
+        height: L.H,
         background: "#212223",
         position: "relative",
         overflow: "hidden",
@@ -3995,7 +4125,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: driftGrid
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 29 - ICON_HIT_PAD,
@@ -4184,7 +4314,7 @@ function TetrisGame2P() {
       style: {
         animation: "ellipDot3 1.2s linear infinite"
       }
-    }, ".")));
+    }, "."))));
   }
 
   // Start screen render -- short-circuits the rest of the layout.
@@ -4210,7 +4340,9 @@ function TetrisGame2P() {
         color: "#fff",
         textTransform: "uppercase"
       }
-    }, [0, 1].map(i => /*#__PURE__*/React.createElement("span", {
+    }, Array.from({
+      length: L.start.dashes
+    }, (_, i) => /*#__PURE__*/React.createElement("span", {
       key: "dl" + i,
       style: {
         fontSize: 12,
@@ -4228,6 +4360,7 @@ function TetrisGame2P() {
         fontSize: 12,
         letterSpacing: "6px",
         fontWeight: startTab === "single" ? 600 : 400,
+        marginRight: L.start.trim ? -5 : 0,
         opacity: startTab === "single" ? 1 : 0.3,
         cursor: "pointer",
         padding: "17px 0"
@@ -4252,6 +4385,7 @@ function TetrisGame2P() {
         fontSize: 12,
         letterSpacing: "6px",
         fontWeight: startTab === "2players" ? 800 : 400,
+        marginRight: L.start.trim ? -5 : 0,
         opacity: startTab === "2players" ? 1 : 0.3,
         cursor: "pointer",
         padding: "17px 0",
@@ -4262,7 +4396,9 @@ function TetrisGame2P() {
         fontSize: 16,
         opacity: 0.2
       }
-    }, "|"), [0, 1].map(i => /*#__PURE__*/React.createElement("span", {
+    }, "|"), Array.from({
+      length: L.start.dashes
+    }, (_, i) => /*#__PURE__*/React.createElement("span", {
       key: "dr" + i,
       style: {
         fontSize: 12,
@@ -4281,8 +4417,8 @@ function TetrisGame2P() {
       });
       return /*#__PURE__*/React.createElement("div", {
         style: {
-          width: FRAME_W,
-          height: GAME_2P_H,
+          width: L.W,
+          height: L.H,
           background: "#212223",
           position: "relative",
           overflow: "hidden",
@@ -4319,17 +4455,20 @@ function TetrisGame2P() {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 367,
+          top: L.start.logo,
           display: "flex",
           justifyContent: "center",
           ...di(0)
         }
-      }, /*#__PURE__*/React.createElement(RivalLogo, null)), /*#__PURE__*/React.createElement("div", {
+      }, /*#__PURE__*/React.createElement(RivalLogo, {
+        width: L.start.logoW,
+        height: L.start.logoH
+      })), /*#__PURE__*/React.createElement("div", {
         style: {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 448,
+          top: L.start.mode,
           display: "flex",
           justifyContent: "center"
         }
@@ -4338,7 +4477,7 @@ function TetrisGame2P() {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 507,
+          top: L.start.mode + 59,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -4382,7 +4521,7 @@ function TetrisGame2P() {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 611,
+          top: L.start.mode + 163,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -4423,7 +4562,7 @@ function TetrisGame2P() {
           position: "absolute",
           left: 0,
           right: 0,
-          top: 754,
+          top: L.start.icons,
           display: "flex",
           gap: 24,
           alignItems: "center",
@@ -4477,8 +4616,8 @@ function TetrisGame2P() {
     });
     return /*#__PURE__*/React.createElement("div", {
       style: {
-        width: FRAME_W,
-        height: GAME_2P_H,
+        width: L.W,
+        height: L.H,
         background: "#212223",
         position: "relative",
         overflow: "hidden",
@@ -4515,17 +4654,20 @@ function TetrisGame2P() {
         position: "absolute",
         left: 0,
         right: 0,
-        top: 367,
+        top: L.start.logo,
         display: "flex",
         justifyContent: "center",
         ...di(0)
       }
-    }, /*#__PURE__*/React.createElement(RivalLogo, null)), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(RivalLogo, {
+      width: L.start.logoW,
+      height: L.start.logoH
+    })), /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
         right: 0,
-        top: 448,
+        top: L.start.mode,
         display: "flex",
         justifyContent: "center"
       }
@@ -4534,7 +4676,7 @@ function TetrisGame2P() {
         position: "absolute",
         left: 0,
         right: 0,
-        top: 514,
+        top: L.start.dir,
         display: "flex",
         gap: 24,
         alignItems: "flex-start",
@@ -4628,7 +4770,7 @@ function TetrisGame2P() {
         position: "absolute",
         left: 0,
         right: 0,
-        top: 618,
+        top: L.start.diff,
         display: "flex",
         gap: 8,
         alignItems: "center",
@@ -4643,7 +4785,8 @@ function TetrisGame2P() {
         letterSpacing: "5px",
         opacity: 0.5,
         color: "#fff",
-        textTransform: "uppercase"
+        textTransform: "uppercase",
+        marginRight: L.start.trim ? -5 : 0
       }
     }, "Difficulty:"), /*#__PURE__*/React.createElement("span", {
       style: {
@@ -4651,14 +4794,15 @@ function TetrisGame2P() {
         letterSpacing: "5px",
         fontWeight: 600,
         color: "#fff",
-        textTransform: "uppercase"
+        textTransform: "uppercase",
+        marginRight: L.start.trim ? -5 : 0
       }
     }, settings.level)), /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
         right: 0,
-        top: 754,
+        top: L.start.icons,
         display: "flex",
         gap: 24,
         alignItems: "center",
@@ -4740,8 +4884,8 @@ function TetrisGame2P() {
   const aiCell = playerSide === 2 ? CELL_P1 : CELL_P2;
   const cellColor = {
     [CELL_EMPTY]: null,
-    [humanCell]: P1_LOCKED_COLOR,
-    [aiCell]: P2_LOCKED_COLOR
+    [humanCell]: L.lockedOwn || P1_LOCKED_COLOR,
+    [aiCell]: L.lockedOpp || P2_LOCKED_COLOR
   };
   const grid = board.map(row => row.map(v => cellColor[v]));
 
@@ -4784,8 +4928,8 @@ function TetrisGame2P() {
     laneData = {
       minC: lMinC,
       maxC: lMaxC,
-      topPx: topRow * CELL,
-      hPx: (botRow - topRow) * CELL
+      topPx: topRow * L.cell,
+      hPx: (botRow - topRow) * L.cell
     };
   }
 
@@ -4890,8 +5034,8 @@ function TetrisGame2P() {
   }
   const p2StackRows = _minP2 < boundary ? boundary - _minP2 : 0;
   const p1StackRows = _maxP1 >= boundary ? _maxP1 - boundary + 1 : 0;
-  const boundaryY = PLAY_Y + boundary * CELL; // y of the boundary line in frame coords
-  const originY = PLAY_Y + BDY_2P * CELL; // y of the fixed origin (neutral) line, never moves
+  const boundaryY = L.playY + boundary * L.cell; // y of the boundary line in frame coords
+  const originY = L.playY + BDY_2P * L.cell; // y of the fixed origin (neutral) line, never moves
 
   // ── Boundary change indicator (one per screen, local-player view) ────
   // Single indicator from the LOCAL player's perspective. Persistent while
@@ -4926,7 +5070,7 @@ function TetrisGame2P() {
     // Text sits at the live boundary, on the LOCAL player's side.
     // P1 territory is below boundary -> text below live line.
     // P2 territory is above boundary -> text above live line.
-    const textTop = (originY + boundaryY) / 2 - 5; // midpoint between origin and live line, minus half font-height (10px/2)
+    const textTop = L.duo ? boundaryY < originY ? boundaryY + 4 : boundaryY - 14 : (originY + boundaryY) / 2 - 5; // midpoint between origin and live line, minus half font-height (10px/2)
     bdyView = {
       sign,
       rows,
@@ -4940,9 +5084,9 @@ function TetrisGame2P() {
   }
   return /*#__PURE__*/React.createElement("div", {
     style: {
-      width: FRAME_W,
-      height: GAME_2P_H,
-      background: "#0a0a0a",
+      width: L.W,
+      height: L.H,
+      background: L.duo ? "#212223" : "#0a0a0a",
       position: "relative",
       overflow: "hidden",
       fontFamily: "monospace",
@@ -4950,7 +5094,39 @@ function TetrisGame2P() {
       WebkitUserSelect: "none",
       ...gameAnim
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, L.duo ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: L.sidebarX,
+      height: L.H,
+      backgroundImage: "linear-gradient(rgba(49,50,51,0.5) 1px, transparent 1px), " + "linear-gradient(90deg, rgba(49,50,51,0.5) 1px, transparent 1px)",
+      backgroundSize: "21px 21px",
+      backgroundPosition: "17px 16px",
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: L.sidebarX,
+      height: L.H,
+      background: "radial-gradient(ellipse 958px 721px at 290.5px 229.5px, rgba(17,18,19,0.5), rgba(17,18,19,0)), " + "radial-gradient(ellipse 716px 540px at 290px 475.5px, rgba(17,18,19,0.5), rgba(17,18,19,0))",
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: L.sidebarX,
+      height: L.H,
+      background: "rgba(0,0,0,0.3)",
+      pointerEvents: "none"
+    }
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       inset: 0,
@@ -4984,7 +5160,7 @@ function TetrisGame2P() {
       background: "rgba(0, 0, 0, 0.18)",
       pointerEvents: "none"
     }
-  }), settings.drift && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  })), settings.drift && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       inset: 0,
@@ -5002,7 +5178,18 @@ function TetrisGame2P() {
       animation: "driftStarsNear 18s linear infinite",
       pointerEvents: "none"
     }
-  })), /*#__PURE__*/React.createElement("div", {
+  })), L.duo ? [0, L.gainX].map(x => /*#__PURE__*/React.createElement("div", {
+    key: "o" + x,
+    style: {
+      position: "absolute",
+      left: x,
+      top: originY + L.lineOff,
+      width: 176,
+      height: 1,
+      background: "rgba(255,255,255,0.15)",
+      pointerEvents: "none"
+    }
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       left: DASH_LEFT_X,
@@ -5022,13 +5209,14 @@ function TetrisGame2P() {
       background: ORIGIN_DASH_COLOR,
       pointerEvents: "none"
     }
-  }), p2StackRows > 0 && /*#__PURE__*/React.createElement("div", {
+  })), p2StackRows > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: BRACKET_X,
-      top: boundaryY - p2StackRows * CELL,
-      width: BRACKET_W,
-      height: p2StackRows * CELL,
+      left: L.bracketX,
+      top: boundaryY + L.lineOff - p2StackRows * L.cell,
+      width: L.bracketW,
+      height: p2StackRows * L.cell,
+      opacity: L.duo ? 0.4 : 1,
       pointerEvents: "none",
       transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}`
     }
@@ -5037,14 +5225,14 @@ function TetrisGame2P() {
       position: "absolute",
       left: 0,
       top: 0,
-      width: BRACKET_CAP_W,
+      width: L.capW,
       height: 1,
       background: BRACKET_COLOR
     }
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: BRACKET_STEM_X,
+      left: L.stemX,
       top: 1,
       bottom: 0,
       width: 1,
@@ -5053,17 +5241,18 @@ function TetrisGame2P() {
   })), p1StackRows > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: BRACKET_X,
-      top: boundaryY,
-      width: BRACKET_W,
-      height: p1StackRows * CELL,
+      left: L.bracketX,
+      top: boundaryY + L.lineOff,
+      width: L.bracketW,
+      height: p1StackRows * L.cell + (L.duo ? 1 : 0),
+      opacity: L.duo ? 0.4 : 1,
       pointerEvents: "none",
       transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}`
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: BRACKET_STEM_X,
+      left: L.stemX,
       top: 0,
       bottom: 1,
       width: 1,
@@ -5074,11 +5263,26 @@ function TetrisGame2P() {
       position: "absolute",
       left: 0,
       bottom: 0,
-      width: BRACKET_CAP_W,
+      width: L.capW,
       height: 1,
       background: BRACKET_COLOR
     }
-  })), bdyView && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  })), bdyView && /*#__PURE__*/React.createElement(React.Fragment, null, L.duo ? [0, L.gainX].map(x => /*#__PURE__*/React.createElement("div", {
+    key: "l" + x,
+    style: {
+      position: "absolute",
+      left: x,
+      top: boundaryY + L.lineOff,
+      width: 176,
+      height: 1,
+      backgroundImage: `linear-gradient(90deg, ${bdyView.colorHex} 0 5px, transparent 5px 9px)`,
+      backgroundSize: "9px 1px",
+      backgroundRepeat: "repeat-x",
+      opacity: 0.5,
+      pointerEvents: "none",
+      transition: `top ${BRACKET_EASE}`
+    }
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       left: DASH_LEFT_X,
@@ -5104,24 +5308,24 @@ function TetrisGame2P() {
       pointerEvents: "none",
       transition: `top ${BRACKET_EASE}`
     }
-  }), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: GAIN_BRACKET_X + BRACKET_STEM_X,
-      top: bdyView.bracketTop,
+      left: L.gainX + L.stemX,
+      top: bdyView.bracketTop + L.lineOff,
       width: 1,
       height: bdyView.bracketH,
       background: bdyView.colorHex,
-      opacity: 0.15,
+      opacity: L.duo ? 0.2 : 0.15,
       pointerEvents: "none",
       transition: `top ${BRACKET_EASE}, height ${BRACKET_EASE}, background-color 200ms linear`
     }
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: GAIN_BRACKET_X,
-      top: bdyView.capTop,
-      width: BRACKET_CAP_W,
+      left: L.gainX,
+      top: bdyView.capTop + L.lineOff,
+      width: L.capW,
       height: 1,
       background: bdyView.colorHex,
       opacity: 0.5,
@@ -5131,7 +5335,7 @@ function TetrisGame2P() {
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: GAIN_TEXT_X,
+      left: L.gainTextX,
       top: bdyView.textTop,
       fontFamily: "'Inter', sans-serif",
       fontWeight: 400,
@@ -5149,19 +5353,19 @@ function TetrisGame2P() {
   }, bdyView.sign, bdyView.rows)), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: SIDEBAR_X,
+      left: L.sidebarX,
       top: 0,
-      width: SIDEBAR_W,
-      height: GAME_2P_H,
+      width: L.sidebarW,
+      height: L.H,
       background: "rgba(17, 18, 19, 0.5)",
-      borderLeft: "1px solid rgba(49, 50, 51, 0.5)",
+      borderLeft: `1px solid rgba(49, 50, 51, ${L.duo ? 0.8 : 0.5})`,
       pointerEvents: "none"
     }
   }), laneData && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: PLAY_X + laneData.minC * CELL,
-      top: laneData.topPx,
+      left: L.playX + laneData.minC * L.cell,
+      top: L.playY + laneData.topPx,
       width: 1,
       height: laneData.hPx,
       backgroundImage: `repeating-linear-gradient(to bottom, ${LANE_COLOR} 0px, ${LANE_COLOR} 2px, transparent 2px, transparent 4px)`,
@@ -5170,8 +5374,8 @@ function TetrisGame2P() {
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: PLAY_X + (laneData.maxC + 1) * CELL,
-      top: laneData.topPx,
+      left: L.playX + (laneData.maxC + 1) * L.cell,
+      top: L.playY + laneData.topPx,
       width: 1,
       height: laneData.hPx,
       backgroundImage: `repeating-linear-gradient(to bottom, ${LANE_COLOR} 0px, ${LANE_COLOR} 2px, transparent 2px, transparent 4px)`,
@@ -5181,10 +5385,10 @@ function TetrisGame2P() {
     ref: playRef,
     style: {
       position: "absolute",
-      top: PLAY_Y,
-      left: PLAY_X,
-      width: PLAY_W,
-      height: ROWS_2P * CELL
+      top: L.playY,
+      left: L.playX,
+      width: COLS * L.cell,
+      height: ROWS_2P * L.cell
     }
   }, /*#__PURE__*/React.createElement(BoardViewport, {
     grid: grid,
@@ -5197,10 +5401,10 @@ function TetrisGame2P() {
     key: r,
     style: {
       position: "absolute",
-      left: PLAY_X,
-      top: PLAY_Y + r * CELL,
-      width: PLAY_W,
-      height: CELL,
+      left: L.playX,
+      top: L.playY + r * L.cell,
+      width: COLS * L.cell,
+      height: L.cell,
       background: "rgba(255, 255, 255, 0.7)",
       pointerEvents: "none"
     }
@@ -5210,8 +5414,8 @@ function TetrisGame2P() {
       position: "absolute",
       top: 0,
       left: 0,
-      width: SIDEBAR_X,
-      height: GAME_2P_H,
+      width: L.sidebarX,
+      height: L.H,
       background: "transparent",
       touchAction: "none"
     }
@@ -5237,8 +5441,8 @@ function TetrisGame2P() {
     onTouchStart: e => e.stopPropagation(),
     style: {
       position: "absolute",
-      left: ICON_INFO_X - ICON_HIT_PAD,
-      top: `calc(${ICON_INFO_Y - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
+      left: L.infoX - ICON_HIT_PAD,
+      top: `calc(${L.infoY - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
       width: ICON_SIZE,
       height: ICON_SIZE,
       padding: ICON_HIT_PAD,
@@ -5251,8 +5455,8 @@ function TetrisGame2P() {
     onTouchStart: e => e.stopPropagation(),
     style: {
       position: "absolute",
-      left: ICON_GEAR_X - ICON_HIT_PAD,
-      top: `calc(${ICON_GEAR_Y - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
+      left: L.gearX - ICON_HIT_PAD,
+      top: `calc(${L.gearY - ICON_HIT_PAD}px + env(safe-area-inset-top))`,
       width: ICON_SIZE,
       height: ICON_SIZE,
       padding: ICON_HIT_PAD,
@@ -5265,8 +5469,8 @@ function TetrisGame2P() {
     onTouchStart: e => e.stopPropagation(),
     style: {
       position: "absolute",
-      left: PAUSE_X + (PAUSE_BAR_W + PAUSE_BAR_GAP + PAUSE_BAR_W) / 2 - 24,
-      top: PAUSE_Y + PAUSE_BAR_H / 2 - 24,
+      left: L.pauseX + (PAUSE_BAR_W + PAUSE_BAR_GAP + PAUSE_BAR_W) / 2 - 24,
+      top: (L.pauseY ?? PAUSE_Y) + PAUSE_BAR_H / 2 - 24,
       width: 48,
       height: 48,
       cursor: "pointer"
@@ -5295,8 +5499,8 @@ function TetrisGame2P() {
     return /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
-        left: NEXT_X,
-        top: `calc(${NEXT_Y - 36}px - max(20px, env(safe-area-inset-bottom)))`,
+        left: L.nextX,
+        top: `calc(${L.nextY - 36}px - ${L.nextBottom})`,
         width: NEXT_W,
         display: "flex",
         flexDirection: "column",
@@ -5333,8 +5537,8 @@ function TetrisGame2P() {
   })(), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
-      left: NEXT_X,
-      top: `calc(${NEXT_Y}px - max(20px, env(safe-area-inset-bottom)))`,
+      left: L.nextX,
+      top: `calc(${L.nextY}px - ${L.nextBottom})`,
       width: NEXT_W,
       color: "#fff"
     }
@@ -5344,11 +5548,14 @@ function TetrisGame2P() {
       height: NEXT_LABEL_H,
       fontFamily: "'Inter', sans-serif",
       fontWeight: 600,
-      fontSize: 10,
-      letterSpacing: 2,
+      fontSize: L.nextLabelSize,
+      letterSpacing: L.nextLabelTracking,
       textAlign: "center",
       textTransform: "uppercase",
-      opacity: CHROME_OPACITY
+      opacity: CHROME_OPACITY,
+      position: "relative",
+      left: L.nextLabelDx,
+      top: L.nextLabelDy
     }
   }, "Next"), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -5398,7 +5605,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -5485,7 +5692,7 @@ function TetrisGame2P() {
         marginTop: -TEXT_HIT_PAD,
         marginBottom: -TEXT_HIT_PAD
       }
-    }, "Menu")));
+    }, "Menu"))));
   })(), paused && !summary && phase === "playing" && (() => {
     const dg = {
       position: "absolute",
@@ -5506,7 +5713,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -5667,7 +5874,7 @@ function TetrisGame2P() {
         marginTop: -TEXT_HIT_PAD,
         marginBottom: -TEXT_HIT_PAD
       }
-    }, state.online ? "Quit" : "Restart")));
+    }, state.online ? "Quit" : "Restart"))));
   })(), state.oppPaused && !paused && !summary && phase === "playing" && (() => {
     const dg = {
       position: "absolute",
@@ -5688,7 +5895,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -5810,7 +6017,7 @@ function TetrisGame2P() {
         marginTop: -TEXT_HIT_PAD,
         marginBottom: -TEXT_HIT_PAD
       }
-    }, "Menu")));
+    }, "Menu"))));
   })(), summary && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
@@ -5986,7 +6193,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: dg
-    }), /*#__PURE__*/React.createElement(BgVignette, null), gameOverLabel && /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(Stage, null, gameOverLabel && /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         left: 0,
@@ -6073,7 +6280,7 @@ function TetrisGame2P() {
         marginTop: -TEXT_HIT_PAD,
         marginBottom: -TEXT_HIT_PAD
       }
-    }, secondary)));
+    }, secondary))));
     if (state.online) {
       const isDraw = state.netResult === "draw";
       const won = state.netResult ? state.netResult === "win" : winner === playerSide;
@@ -6157,6 +6364,8 @@ function TetrisGame2P() {
 
 function FullscreenGame() {
   const [scale, setScale] = useState(1);
+  const [layout, setLayout] = useState(PHONE_LAYOUT);
+  const [offsetY, setOffsetY] = useState(0);
   useEffect(() => {
     // Scale to fit HEIGHT -- the play area runs from the very top of
     // the viewport to the very bottom, so every row is on-screen and
@@ -6171,12 +6380,25 @@ function FullscreenGame() {
       const h = root && root.clientHeight || window.innerHeight;
       // Pick the smaller scale so the FULL frame always fits inside
       // the viewport; height almost always wins on phones.
-      setScale(Math.min(w / FRAME_W, h / GAME_2P_H));
+      // iPhone Duo, folded (466x678) or unfolded (669x951): both wide but
+      // still portrait, so both scale the Duo design. Other iPhones are
+      // narrower (<=440pt) and landscape desktop windows exceed 0.85.
+      const next = w >= 450 && w / h > 0.6 && w / h < 0.85 ? w < 600 ? DUO_FOLDED_LAYOUT : DUO_LAYOUT : PHONE_LAYOUT;
+      setLayout(next);
+      const k = Math.min(w / next.W, h / next.H);
+      setScale(k);
+      // Center the Duo frame vertically where its ratio differs from the screen.
+      setOffsetY(next.duo ? Math.max(0, (h - next.H * k) / 2) : 0);
     };
     recalc();
+    // Fold/unfold resizes the web view, and on the Duo it can settle after
+    // first paint without a window "resize" event, so watch #root as well.
+    const ro = window.ResizeObserver ? new ResizeObserver(recalc) : null;
+    if (ro) ro.observe(document.getElementById("root"));
     window.addEventListener("resize", recalc);
     window.addEventListener("orientationchange", recalc);
     return () => {
+      if (ro) ro.disconnect();
       window.removeEventListener("resize", recalc);
       window.removeEventListener("orientationchange", recalc);
     };
@@ -6202,10 +6424,14 @@ function FullscreenGame() {
     style: {
       transform: `scale(${scale})`,
       transformOrigin: "top center",
-      width: FRAME_W,
-      height: GAME_2P_H
+      width: layout.W,
+      height: layout.H,
+      flexShrink: 0,
+      marginTop: offsetY
     }
-  }, /*#__PURE__*/React.createElement(TetrisGame2P, null));
+  }, /*#__PURE__*/React.createElement(LayoutContext.Provider, {
+    value: layout
+  }, /*#__PURE__*/React.createElement(TetrisGame2P, null)));
 }
 ReactDOM.createRoot(document.getElementById("root")).render( /*#__PURE__*/React.createElement(FullscreenGame, null));
 

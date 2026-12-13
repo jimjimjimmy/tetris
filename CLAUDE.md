@@ -303,6 +303,20 @@ function useReveal(duration) {
 
 ---
 
+## iPhone Duo layout (branch feature/duo-layout)
+
+- `PHONE_LAYOUT` / `DUO_LAYOUT` / `DUO_FOLDED_LAYOUT` in `preview/app.jsx`, read
+  with `useLayout()`. FullscreenGame picks Duo when width >= 450 and
+  0.6 < w/h < 0.85; under 600 wide it is the folded outer screen.
+- Duo design frame is 669x951 (Figma file 2h1urVnvDoPLuNZUaMiBli: in-game
+  590:12422, start 612:7800). Screens without a Duo design are wrapped in
+  `<Stage>` (the 402x880 phone content, centered).
+- Folded: the same design scaled to 466x678, with info/gear moved below the
+  camera cutout.
+- iOS uses the scene lifecycle (`SceneDelegate` in AppDelegate.swift).
+
+---
+
 ## Adding a new component
 
 1. Write `function MyComponent() { ... }` above `const SECTIONS`
