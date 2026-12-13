@@ -881,7 +881,7 @@ function makeRoomCode() {
   for (let i = 0; i < 4; i++) code += Math.floor(Math.random() * 10);
   return code;
 }
-const PARTYKIT_HOST = "drift-game.jimjimjimmy.partykit.dev";
+const PARTYKIT_HOST = "drift-game.drift-game-server.workers.dev";
 // Base URL for a shareable join link (?join=CODE). Points at the GitHub
 // Pages build so the link works even for someone without the app installed
 // (opens the web preview, which reads the same query param -- see the
@@ -3650,11 +3650,13 @@ function TetrisGame2P() {
         onlineStatus: "waiting"
       }));
     } else {
-      navTo(() => setState(s => ({
+      // This runs NAV_MS late, and "ready" can arrive first on a fast network.
+      // Never pull a match that has already started back to "Waiting".
+      navTo(() => setState(s => s.phase === "start" || s.phase === "online" ? {
         ...s,
         onlineStatus: "waiting",
         phase: "online"
-      })), "slide");
+      } : s), "slide");
     }
     ws.onmessage = e => {
       const msg = JSON.parse(e.data);
@@ -4430,7 +4432,7 @@ function TetrisGame2P() {
         }
       }, /*#__PURE__*/React.createElement("div", {
         style: driftGrid
-      }), /*#__PURE__*/React.createElement(BgVignette, null), settings.drift && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
         style: {
           position: "absolute",
           inset: 0,
@@ -4629,7 +4631,7 @@ function TetrisGame2P() {
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: driftGrid
-    }), /*#__PURE__*/React.createElement(BgVignette, null), settings.drift && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(BgVignette, null), /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       style: {
         position: "absolute",
         inset: 0,
@@ -5160,7 +5162,7 @@ function TetrisGame2P() {
       background: "rgba(0, 0, 0, 0.18)",
       pointerEvents: "none"
     }
-  })), settings.drift && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       inset: 0,

@@ -3,3 +3,6 @@ node_modules/
 
 # Portfolio / App Store preview videos (large, keep out of repo)
 store-screenshots/*.mp4
+
+# Game server (Cloudflare)
+party/.wrangler/

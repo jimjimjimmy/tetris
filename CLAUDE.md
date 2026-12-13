@@ -842,8 +842,20 @@ Call sites: (1) page load immediately, (2) inside `bgmPlay()` after `.play()` re
 
 ## Online multiplayer (feature/multiplayer branch - Phase 1 + 2 done)
 
-- PartyKit server deployed at `drift-game.jimjimjimmy.partykit.dev`
-- Config: `partykit.json` at repo root, server at `party/server.ts`
+- SERVER MOVE (2026-12-12): hosted PartyKit shut down 2026-10-23, so
+  `drift-game.jimjimjimmy.partykit.dev` no longer resolves. The server is now
+  PartyServer on Cloudflare Workers, self-contained in `party/` (own
+  package.json, `wrangler.jsonc`, `server.ts`). Same protocol and URL path
+  (`/parties/main/<CODE>`). Deployed 2026-12-12 at
+  `drift-game.drift-game-server.workers.dev` (`PARTYKIT_HOST` in app.jsx).
+  `SERVER=wss://<host> npm test` checks the live server.
+  - Local: preview server `tetris-game-server` (or `npm run dev` in `party/`),
+    port 8787; `npm test` there runs the protocol checks.
+  - Deploy (owner's Cloudflare account): `npx wrangler login`, then
+    `npm run deploy` in `party/`.
+  - `partykit.json` and the root `partykit` devDependency are obsolete.
+- Guest join: the delayed (NAV_MS) switch to the "online" screen must never
+  overwrite a match that "ready" already started (fixed 2026-12-12).
 - Client uses native WebSocket (no npm package - no bundler)
 - Start screen `[ O N L I N E ]` button; connection screen shows room code + join input.
   Host taps CONNECT with empty join field (uses own code); joiner types code + CONNECT.

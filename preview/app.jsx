@@ -699,7 +699,7 @@ function makeRoomCode() {
   return code;
 }
 
-const PARTYKIT_HOST = "drift-game.jimjimjimmy.partykit.dev";
+const PARTYKIT_HOST = "drift-game.drift-game-server.workers.dev";
 // Base URL for a shareable join link (?join=CODE). Points at the GitHub
 // Pages build so the link works even for someone without the app installed
 // (opens the web preview, which reads the same query param -- see the
@@ -2714,7 +2714,10 @@ function TetrisGame2P() {
       // and joins as P2, the server fires "ready" and both jump to play.
       setState(s => ({ ...s, onlineStatus: "waiting" }));
     } else {
-      navTo(() => setState(s => ({ ...s, onlineStatus: "waiting", phase: "online" })), "slide");
+      // This runs NAV_MS late, and "ready" can arrive first on a fast network.
+      // Never pull a match that has already started back to "Waiting".
+      navTo(() => setState(s => (s.phase === "start" || s.phase === "online")
+        ? { ...s, onlineStatus: "waiting", phase: "online" } : s), "slide");
     }
 
     ws.onmessage = (e) => {
@@ -3214,10 +3217,9 @@ function TetrisGame2P() {
               content Fragment) so only the content animates, not the grid. */}
           <div style={driftGrid} />
           <BgVignette/>
-          {/* Drift parallax starfield on the start screen too (prototype,
-              same settings.drift gate as in-game). */}
-          {settings.drift && (
-            <React.Fragment>
+          {/* Drift parallax starfield on the start screen too. Always
+              shown; the Drift setting only controls gameplay. */}
+          <React.Fragment>
               <div style={{
                 position: "absolute", inset: 0,
                 backgroundImage: STARFIELD_FAR_URL,
@@ -3233,7 +3235,6 @@ function TetrisGame2P() {
                 pointerEvents: "none",
               }} />
             </React.Fragment>
-          )}
           <React.Fragment key={`${startTab}-${startKey}`}>
           {/* RVAL logo (Figma 396:7487) - box 285.405x48, top 367, centered. */}
           <div style={{
@@ -3350,13 +3351,12 @@ function TetrisGame2P() {
             content Fragment) so only the content animates, not the grid. */}
         <div style={driftGrid} />
         <BgVignette/>
-        {/* Drift parallax starfield on the start screen too (prototype,
-            same settings.drift gate as in-game -- see TetrisGame2P's
+        {/* Drift parallax starfield on the start screen too. Always
+            shown; the Drift setting only controls gameplay -- see TetrisGame2P's
             playing-screen background stack for the full explanation).
             Same STARFIELD_FAR_URL/NEAR_URL + FRAME_W x GAME_2P_H tile as
             the game screen, since this frame is the identical size. */}
-        {settings.drift && (
-          <React.Fragment>
+        <React.Fragment>
             <div style={{
               position: "absolute", inset: 0,
               backgroundImage: STARFIELD_FAR_URL,
@@ -3372,7 +3372,6 @@ function TetrisGame2P() {
               pointerEvents: "none",
             }} />
           </React.Fragment>
-        )}
         <React.Fragment key={`${startTab}-${startKey}`}>
         {/* RVAL logo (Figma 396:7487) - box 285.405x48, top 367, centered. */}
         <div style={{
@@ -3757,8 +3756,8 @@ function TetrisGame2P() {
       )}
 
       {/* (4.5) Drift parallax starfield -- NOT part of the Figma 145-3068
-          spec; new prototype layer, only rendered when settings.drift is
-          on. Two layers of randomly-scattered stars (STARFIELD_FAR_URL /
+          spec; added layer, always shown
+          (the Drift setting only controls gameplay). Two layers of randomly-scattered stars (STARFIELD_FAR_URL /
           STARFIELD_NEAR_URL, built once at module load -- see definition
           near DRIFT_TICK_MS) scroll the same direction as the drift shift,
           slower than the board (board moves CELL/DRIFT_TICK_MS =~9px/s;
@@ -3767,24 +3766,22 @@ function TetrisGame2P() {
           SVG is sized to the full frame and IS the seamless-loop repeat
           unit -- deliberately NOT a small repeating tile, which reads as
           a visible grid instead of a scattered field. */}
-      {settings.drift && (
-        <React.Fragment>
-          <div style={{
-            position: "absolute", inset: 0,
-            backgroundImage: STARFIELD_FAR_URL,
-            backgroundSize: `${FRAME_W}px ${GAME_2P_H}px`,
-            animation: "driftStarsFar 34s linear infinite",
-            pointerEvents: "none",
-          }} />
-          <div style={{
-            position: "absolute", inset: 0,
-            backgroundImage: STARFIELD_NEAR_URL,
-            backgroundSize: `${FRAME_W}px ${GAME_2P_H}px`,
-            animation: "driftStarsNear 18s linear infinite",
-            pointerEvents: "none",
-          }} />
-        </React.Fragment>
-      )}
+      <React.Fragment>
+        <div style={{
+          position: "absolute", inset: 0,
+          backgroundImage: STARFIELD_FAR_URL,
+          backgroundSize: `${FRAME_W}px ${GAME_2P_H}px`,
+          animation: "driftStarsFar 34s linear infinite",
+          pointerEvents: "none",
+        }} />
+        <div style={{
+          position: "absolute", inset: 0,
+          backgroundImage: STARFIELD_NEAR_URL,
+          backgroundSize: `${FRAME_W}px ${GAME_2P_H}px`,
+          animation: "driftStarsNear 18s linear infinite",
+          pointerEvents: "none",
+        }} />
+      </React.Fragment>
 
       {/* ── Origin line (left + right). Solid 1px fixed at ROWS_2P / 2,
           never moves. Left stub at DASH_LEFT_X, right stub at
