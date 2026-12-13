@@ -28,7 +28,7 @@ const DEBUG_PIECES  = false;
 // game state it otherwise cannot see through the opaque web view. The probe
 // is inert: 1x1px, off-screen, pointerEvents none -- zero gameplay impact.
 // Set false for App Store builds to drop the element entirely.
-const TEST_PROBE    = true;
+const TEST_PROBE    = false;
 // Cumulative gesture-action counters, incremented at applyP1/applyP2 entry.
 // XCUITest reads deltas (before/after N gestures) to compute success rates.
 const driftActs = { tap: 0, left: 0, right: 0, up: 0, down: 0, soft: 0 };
