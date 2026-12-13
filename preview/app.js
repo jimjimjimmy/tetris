@@ -125,8 +125,8 @@ const AI_LEVEL_CONFIG = {
 // "Version X.Y (build N)" convention (same thing TestFlight shows per
 // install), so it must be bumped by hand in lockstep with the Xcode build
 // number every time that's bumped for a new archive.
-const APP_VERSION = "v1.1";
-const APP_BUILD_NUMBER = "5";
+const APP_VERSION = "v1.2";
+const APP_BUILD_NUMBER = "6";
 const APP_COMMIT = "82e280c";
 const APP_BUILD_DATE = "2026-12-12T17:41:42";
 

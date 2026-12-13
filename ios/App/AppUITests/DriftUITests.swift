@@ -16,8 +16,9 @@
 //  genuine native touch events through WKWebView -- the same path the TAP_PX
 //  fix lives in -- so gesture-delivery success rates are measured faithfully.
 //
-//  Logical frame is 402x880, scaled by min(w/402, h/880) and centered on
-//  screen (see FullscreenGame). framePoint() reproduces that mapping.
+//  Two layouts (see PHONE_LAYOUT / DUO_LAYOUT in preview/app.jsx): the phone
+//  frame is 402x880; iPhone Duo uses 669x951 (973 tall when folded). framePoint()
+//  mirrors FullscreenGame. Buttons with text are found by their label.
 //
 
 import XCTest
@@ -26,9 +27,15 @@ final class DriftUITests: XCTestCase {
 
     var app: XCUIApplication!
 
-    // Logical frame dimensions (must match FRAME_W / GAME_2P_H in index.html).
-    let FRAME_W: CGFloat = 402
-    let FRAME_H: CGFloat = 880
+    // Layout choice, mirroring FullscreenGame in preview/app.jsx.
+    var isDuo: Bool {
+        let f = app.frame
+        let r = f.width / f.height
+        return f.width >= 450 && r > 0.6 && r < 0.85
+    }
+    var isFolded: Bool { isDuo && app.frame.width < 600 }
+    var frameW: CGFloat { isDuo ? 669 : 402 }
+    var frameH: CGFloat { isDuo ? (isFolded ? 973 : 951) : 880 }
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -40,20 +47,36 @@ final class DriftUITests: XCTestCase {
 
     // MARK: - Coordinate mapping
 
-    /// Map a logical frame coordinate (0..402, 0..880) to an absolute screen coordinate.
+    /// Map a logical frame coordinate to an absolute screen coordinate.
     func framePoint(_ fx: CGFloat, _ fy: CGFloat) -> XCUICoordinate {
         let f = app.frame
-        let scale = min(f.width / FRAME_W, f.height / FRAME_H)
-        let sx = f.width  / 2 + (fx - FRAME_W / 2) * scale
-        let sy = f.height / 2 + (fy - FRAME_H / 2) * scale
-        let base = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        return base.withOffset(CGVector(dx: sx, dy: sy))
+        let k = min(f.width / frameW, f.height / frameH)
+        let top = isDuo ? max(0, (f.height - frameH * k) / 2) : 0
+        // Placed as a fraction of the web view: absolute offsets from the app
+        // element never landed on the Duo.
+        let x = f.width / 2 + (fx - frameW / 2) * k
+        let y = top + fy * k
+        return app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x / f.width, dy: y / f.height))
     }
 
-    /// Normalized whole-screen coordinate (used for start-screen buttons whose
-    /// exact frame position is hard to compute due to flex centering + insets).
-    func screenPoint(_ nx: CGFloat, _ ny: CGFloat) -> XCUICoordinate {
-        return app.coordinate(withNormalizedOffset: CGVector(dx: nx, dy: ny))
+    /// A point given in phone play-area coordinates, shifted to the Duo board.
+    func playPoint(_ fx: CGFloat, _ fy: CGFloat) -> XCUICoordinate {
+        return isDuo ? framePoint(fx + 130, fy + 35) : framePoint(fx, fy)
+    }
+
+    /// All web texts with this label (case-insensitive), top to bottom.
+    func texts(_ label: String) -> [XCUIElement] {
+        let q = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label ==[c] %@", label))
+        return q.allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
+    }
+
+    /// Tap the centre of an element by coordinate (web views often report
+    /// their own elements as not hittable).
+    @discardableResult
+    func press(_ el: XCUIElement) -> Bool {
+        guard el.exists else { return false }
+        el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        return true
     }
 
     // MARK: - Probe reading
@@ -99,41 +122,45 @@ final class DriftUITests: XCTestCase {
 
     // MARK: - High-level actions
 
-    /// Start a game on the given side. Self-correcting: taps a candidate
-    /// coordinate, verifies via the probe, retries nearby y offsets if needed.
+    /// Start a game on the given side: UP is side 1, DN is side 2.
     @discardableResult
     func startGame(side: Int) -> Bool {
-        // Candidate normalized Y positions for the P1 / P2 buttons.
-        let candidates: [CGFloat] = side == 1
-            ? [0.62, 0.59, 0.65, 0.56, 0.68]
-            : [0.71, 0.68, 0.74, 0.65, 0.77]
-        for ny in candidates {
-            screenPoint(0.5, ny).tap()
-            usleep(500_000)
+        let button = texts(side == 1 ? "UP" : "DN").first
+        for _ in 0..<3 {
+            if let b = button { press(b) }
+            usleep(700_000)
             let p = readProbe()
-            if p["phase"] == "playing" && p["side"] == String(side) {
-                return true
-            }
+            if p["phase"] == "playing" && p["side"] == String(side) { return true }
         }
-        return readProbe()["phase"] == "playing"
+        return false
     }
 
-    /// Open settings via the in-game gear icon. Self-correcting on Y (inset).
+    /// Open settings via the in-game gear icon (an SVG with no label).
     @discardableResult
     func openSettings() -> Bool {
-        // Gear is at frame (~361, 80 + safe-area-inset). Try a span of insets.
-        let insets: [CGFloat] = [62, 47, 0, 30, 80]
+        let x: CGFloat = isDuo ? 625 : 361
+        let y: CGFloat = isDuo ? (isFolded ? 160 : 91) : 92
+        // The gear sits below the top safe-area inset. Try the likely values,
+        // device's own first: too high a tap opens Instructions instead.
+        let insets: [CGFloat] = isDuo ? [0] : [62, 59, 47, 20]
         for inset in insets {
-            framePoint(361, 80 + inset + 12).tap()
+            framePoint(x, y + inset).tap()
             usleep(500_000)
             if readProbe()["set"] == "1" { return true }
         }
-        return readProbe()["set"] == "1"
+        return false
     }
 
-    /// Tap the play-area center (inside the gesture surface, no insets).
+    /// Tap the play-area center.
     func tapPlay() {
-        framePoint(161, 440).tap()
+        playPoint(161, 440).tap()
+    }
+
+    /// Tap the game-over primary button ("Rematch" or "Play Game N").
+    func tapRematch() {
+        let q = app.webViews.firstMatch.staticTexts.matching(
+            NSPredicate(format: "label ==[c] 'Rematch' OR label BEGINSWITH[c] 'Play Game'"))
+        press(q.firstMatch)
     }
 
     /// Ensure the game is in the playing phase. If the board has topped out
@@ -142,17 +169,14 @@ final class DriftUITests: XCTestCase {
     /// game-over overlay intercept later swipes (a measurement artifact, not a
     /// gesture failure).
     func ensurePlaying() {
-        if readProbe()["phase"] == "playing" { return }
-        for ny: CGFloat in [0.55, 0.52, 0.58, 0.50] {
-            screenPoint(0.42, ny).tap()   // REMATCH (left button on game-over)
-            usleep(500_000)
-            if readProbe()["phase"] == "playing" { return }
-        }
+        if readProbe()["phase"] == "playing" && readProbe()["over"] != "1" { return }
+        tapRematch()
+        usleep(700_000)
     }
 
-    /// Swipe inside the gesture surface from one frame coord to another.
+    /// Swipe inside the gesture surface from one play coordinate to another.
     func swipeFrame(_ fromX: CGFloat, _ fromY: CGFloat, _ toX: CGFloat, _ toY: CGFloat, duration: TimeInterval = 0.12) {
-        framePoint(fromX, fromY).press(forDuration: duration, thenDragTo: framePoint(toX, toY))
+        playPoint(fromX, fromY).press(forDuration: duration, thenDragTo: playPoint(toX, toY))
     }
 
     // MARK: - GESTURE TESTS (3 runs each)
@@ -320,10 +344,10 @@ final class DriftUITests: XCTestCase {
 
     func test_13_PausePausesGame() throws {
         XCTAssertTrue(startGame(side: 1))
-        // Pause button at frame (~355, 432). Tap and verify paused=1.
+        // Pause bars have no label: tap their centre in the frame.
         var paused = false
         for dx: CGFloat in [0, 6, -4, 10] {
-            framePoint(357 + dx, 432).tap()
+            framePoint((isDuo ? 624 : 357) + dx, isDuo ? 478 : 432).tap()
             usleep(400_000)
             if readProbe()["paused"] == "1" { paused = true; break }
         }
@@ -360,12 +384,11 @@ final class DriftUITests: XCTestCase {
             print("RESULT game_over: NOT reached within 120s budget (informational)")
             throw XCTSkip("Match did not end within time budget; rematch not exercised")
         }
-        // Rematch button (left button) at game-over. Tap and verify back to playing.
         var restarted = false
-        for ny: CGFloat in [0.55, 0.52, 0.58] {
-            screenPoint(0.42, ny).tap()
-            usleep(600_000)
-            if readProbe()["phase"] == "playing" { restarted = true; break }
+        for _ in 0..<3 {
+            tapRematch()
+            usleep(900_000)
+            if readProbe()["over"] != "1" && readProbe()["phase"] != "over" { restarted = true; break }
         }
         print("RESULT rematch: phase=\(probeStr("phase"))")
         XCTAssertTrue(restarted, "rematch should return to playing")
@@ -384,29 +407,12 @@ final class DriftUITests: XCTestCase {
         print("RESULT level_before: \(lvlBefore)")
         XCTAssertTrue(lvlBefore >= 1 && lvlBefore <= 5, "start screen should report a valid level")
 
-        // Open settings via the centered "Level N" text on the start screen
-        // (reliable center coordinate), falling back to the top-right gear.
-        var opened = false
-        for ny: CGFloat in [0.51, 0.48, 0.54, 0.45] {
-            screenPoint(0.5, ny).tap()
-            usleep(450_000)
-            if readProbe()["set"] == "1" { opened = true; break }
-        }
-        if !opened { opened = openSettings() }
-        print("RESULT settings_for_level: set=\(probeStr("set")) opened=\(opened)")
-
-        // Change the level by sweeping the level-button row inside the sheet.
-        // Accept any valid level change as success.
-        var changed = false
-        for ny: CGFloat in [0.42, 0.46, 0.50, 0.54, 0.58, 0.38] {
-            for nx: CGFloat in [0.30, 0.42, 0.54, 0.66, 0.78] {
-                screenPoint(nx, ny).tap()
-                usleep(180_000)
-                let now = probeInt("lvl")
-                if now >= 1 && now <= 5 && now != lvlBefore { changed = true; break }
-            }
-            if changed { break }
-        }
+        XCTAssertTrue(openSettingsInGame(), "settings should open")
+        // Volume and Level both use 1..5; Level is the lower row.
+        let target = lvlBefore == 5 ? 4 : lvlBefore + 1
+        if let b = texts(String(target)).last { press(b) }
+        usleep(400_000)
+        let changed = probeInt("lvl") == target
         let lvlNow = probeInt("lvl")
         print("RESULT level_after: \(lvlNow) changed=\(changed)")
         XCTAssertTrue(lvlNow >= 1 && lvlNow <= 5, "level should remain a valid 1..5 value")
@@ -420,59 +426,46 @@ final class DriftUITests: XCTestCase {
         return openSettings()
     }
 
-    /// Sweep tap targets over a Y band on the right side of the settings sheet
-    /// until the SPECIFIC probe field flips value. Field-specific detection
-    /// means hitting an adjacent row (e.g. Music) is harmless -- only a change
-    /// to `field` counts. Hitting an already-active toggle is a no-op, so the
-    /// sweep covers both the OFF (left) and ON (right) button positions.
-    func sweepToggle(field: String, yBand: [CGFloat]) -> Bool {
+    /// Flip a setting by tapping ON/Off in its row. Sound Fx is the upper
+    /// ON/Off pair, Haptics the lower.
+    func toggle(field: String, row: Int) -> Bool {
         let v0 = probeStr(field)
-        for ny in yBand {
-            for nx: CGFloat in [0.58, 0.66, 0.74, 0.82] {
-                screenPoint(nx, ny).tap()
-                usleep(180_000)
-                let now = probeStr(field)
-                if !now.isEmpty && now != v0 { return true }
-            }
+        for label in ["Off", "ON"] {
+            let found = texts(label)
+            if found.count > row { press(found[row]) }
+            usleep(400_000)
+            if probeStr(field) != v0 { return true }
         }
-        return probeStr(field) != v0
+        return false
     }
 
     func test_22_SoundFXToggle() throws {
         XCTAssertTrue(openSettingsInGame(), "settings should open")
         let before = probeStr("sfx")
-        let changed = sweepToggle(field: "sfx", yBand: [0.18, 0.20, 0.22, 0.24, 0.26, 0.28, 0.30, 0.32])
+        let changed = toggle(field: "sfx", row: 0)
         print("RESULT sfx_toggle: before=\(before) after=\(probeStr("sfx")) changed=\(changed)")
         XCTAssertTrue(changed, "Sound FX ON/OFF should flip the sfx setting")
+        _ = toggle(field: "sfx", row: 0)   // put it back for later tests
     }
 
     func test_23_HapticsToggle() throws {
         XCTAssertTrue(openSettingsInGame(), "settings should open")
         let before = probeStr("hap")
-        let changed = sweepToggle(field: "hap", yBand: [0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.32])
+        let changed = toggle(field: "hap", row: 1)
         print("RESULT haptics_toggle: before=\(before) after=\(probeStr("hap")) changed=\(changed)")
         XCTAssertTrue(changed, "Haptics ON/OFF should flip the hap setting")
+        _ = toggle(field: "hap", row: 1)
     }
 
     func test_24_VolumeSlider() throws {
         XCTAssertTrue(openSettingsInGame(), "settings should open")
         let v0 = probeInt("vol")
-        print("RESULT volume_before: \(v0)")
-        var changed = false
-        // Volume is a 10-segment bar on the right of the Volume row (~ny 0.30).
-        // Tapping different x positions sets different volumes.
-        for ny: CGFloat in [0.28, 0.30, 0.26, 0.32, 0.34] {
-            for nx: CGFloat in [0.55, 0.62, 0.70, 0.78, 0.85] {
-                screenPoint(nx, ny).tap()
-                usleep(160_000)
-                let now = probeInt("vol")
-                if now >= 1 && now <= 10 && now != v0 { changed = true; break }
-            }
-            if changed { break }
-        }
-        print("RESULT volume_slider: before=\(v0) after=\(probeInt("vol")) changed=\(changed)")
-        XCTAssertTrue(probeInt("vol") >= 1 && probeInt("vol") <= 10, "volume stays in 1..10")
-        XCTAssertTrue(changed, "tapping the volume bar should change the volume value")
+        // Volume and Level both use 1..5; Volume is the upper row.
+        let target = v0 == 2 ? 3 : 2
+        if let b = texts(String(target)).first { press(b) }
+        usleep(400_000)
+        print("RESULT volume_slider: before=\(v0) after=\(probeInt("vol"))")
+        XCTAssertEqual(probeInt("vol"), target, "tapping a volume step should set it")
     }
 
     // Reproduces the real-world "tap sometimes doesn't rotate" report: a finger
@@ -491,10 +484,10 @@ final class DriftUITests: XCTestCase {
                 let mBefore = probeInt("left") + probeInt("right")
                 let rBefore = probeInt("p1rot")
                 if drift == 0 {
-                    framePoint(161, 440).tap()
+                    playPoint(161, 440).tap()
                 } else {
                     // quick tap that drifts `drift` px horizontally before lift
-                    framePoint(161, 440).press(forDuration: 0.06, thenDragTo: framePoint(161 + drift, 440))
+                    playPoint(161, 440).press(forDuration: 0.06, thenDragTo: playPoint(161 + drift, 440))
                 }
                 usleep(350_000)
                 if probeInt("tap") > tBefore { tapReg += 1 }
