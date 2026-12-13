@@ -72,8 +72,8 @@ const AI_LEVEL_CONFIG  = {
 // number every time that's bumped for a new archive.
 const APP_VERSION      = "v1.2";
 const APP_BUILD_NUMBER = "6";
-const APP_COMMIT       = "a811196";
-const APP_BUILD_DATE   = "2026-12-13T15:11:22";
+const APP_COMMIT       = "da17668";
+const APP_BUILD_DATE   = "2026-12-13T15:56:04";
 
 // Bottom-right debug stamp (commit hash + relative build time) on the start
 // screen -- dev/preview only, so either Mac can confirm which build is
