@@ -886,7 +886,7 @@ const PARTYKIT_HOST = "drift-game.drift-game-server.workers.dev";
 // Pages build so the link works even for someone without the app installed
 // (opens the web preview, which reads the same query param -- see the
 // join-link effect in TetrisGame2P).
-const SHARE_BASE_URL = "https://jimjimjimmy.github.io/tetris/preview/";
+const SHARE_BASE_URL = "https://rval.typographic.com/preview/";
 
 // Share a room code via the native share sheet (Capacitor Share plugin),
 // falling back to the Web Share API in the browser preview, and to a
