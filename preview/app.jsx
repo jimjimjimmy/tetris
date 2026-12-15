@@ -3252,27 +3252,31 @@ function TetrisGame2P() {
           {/* Code display at 507px */}
           <div style={{
             position:"absolute", left:0, right:0, top:L.start.mode+59,
-            display:"flex", flexDirection:"column", alignItems:"center", gap:8,
+            display:"flex", flexDirection:"column", alignItems:"center",
             ...di(1),
           }}>
-            <span style={{
-              fontSize:40, fontWeight:300, letterSpacing:"20px", marginRight:"-20px",
-              color:"#fff", opacity:0.5, textTransform:"uppercase",
-            }}>{myCode}</span>
+            {/* The whole code + label is one tap target (share sheet). Padding
+                enlarges it; the negative vertical margin keeps the layout unchanged. */}
             <div
               onClick={()=>shareRoomCode(myCode)}
               onTouchStart={e=>e.stopPropagation()}
               style={{
-                display:"flex", flexDirection:"column", alignItems:"center",
-                opacity:0.3, fontSize:10, letterSpacing:"3px",
-                fontWeight:600, textTransform:"uppercase", cursor:"pointer",
-                // 48px minimum touch target; negative margin keeps the layout unchanged.
-                minHeight:48, minWidth:48, boxSizing:"border-box", justifyContent:"center",
-                padding:"0 24px", margin:"-12px -24px",
+                display:"flex", flexDirection:"column", alignItems:"center", gap:8,
+                padding:"12px 28px", margin:"-12px 0", cursor:"pointer",
               }}
             >
-              <span style={{marginRight:"-3px"}}>Share your code</span>
-              <span style={{marginRight:"-3px"}}>with opponent</span>
+              <span style={{
+                fontSize:40, fontWeight:300, letterSpacing:"20px", marginRight:"-20px",
+                color:"#fff", opacity:0.5, textTransform:"uppercase",
+              }}>{myCode}</span>
+              <div style={{
+                display:"flex", flexDirection:"column", alignItems:"center",
+                opacity:0.3, fontSize:10, letterSpacing:"3px",
+                fontWeight:600, textTransform:"uppercase",
+              }}>
+                <span style={{marginRight:"-3px"}}>Share your code</span>
+                <span style={{marginRight:"-3px"}}>with opponent</span>
+              </div>
             </div>
           </div>
           {/* OR + JOIN WITH CODE at 611px */}

@@ -4483,8 +4483,19 @@ function TetrisGame2P() {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: 8,
           ...di(1)
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        onClick: () => shareRoomCode(myCode),
+        onTouchStart: e => e.stopPropagation(),
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 8,
+          padding: "12px 28px",
+          margin: "-12px 0",
+          cursor: "pointer"
         }
       }, /*#__PURE__*/React.createElement("span", {
         style: {
@@ -4497,8 +4508,6 @@ function TetrisGame2P() {
           textTransform: "uppercase"
         }
       }, myCode), /*#__PURE__*/React.createElement("div", {
-        onClick: () => shareRoomCode(myCode),
-        onTouchStart: e => e.stopPropagation(),
         style: {
           display: "flex",
           flexDirection: "column",
@@ -4507,15 +4516,7 @@ function TetrisGame2P() {
           fontSize: 10,
           letterSpacing: "3px",
           fontWeight: 600,
-          textTransform: "uppercase",
-          cursor: "pointer",
-          // 48px minimum touch target; negative margin keeps the layout unchanged.
-          minHeight: 48,
-          minWidth: 48,
-          boxSizing: "border-box",
-          justifyContent: "center",
-          padding: "0 24px",
-          margin: "-12px -24px"
+          textTransform: "uppercase"
         }
       }, /*#__PURE__*/React.createElement("span", {
         style: {
@@ -4525,7 +4526,7 @@ function TetrisGame2P() {
         style: {
           marginRight: "-3px"
         }
-      }, "with opponent"))), /*#__PURE__*/React.createElement("div", {
+      }, "with opponent")))), /*#__PURE__*/React.createElement("div", {
         style: {
           position: "absolute",
           left: 0,
