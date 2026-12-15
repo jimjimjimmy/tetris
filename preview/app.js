@@ -4497,7 +4497,7 @@ function TetrisGame2P() {
           textTransform: "uppercase"
         }
       }, myCode), /*#__PURE__*/React.createElement("div", {
-        onPointerDown: () => shareRoomCode(myCode),
+        onClick: () => shareRoomCode(myCode),
         onTouchStart: e => e.stopPropagation(),
         style: {
           display: "flex",
@@ -4508,7 +4508,14 @@ function TetrisGame2P() {
           letterSpacing: "3px",
           fontWeight: 600,
           textTransform: "uppercase",
-          cursor: "pointer"
+          cursor: "pointer",
+          // 48px minimum touch target; negative margin keeps the layout unchanged.
+          minHeight: 48,
+          minWidth: 48,
+          boxSizing: "border-box",
+          justifyContent: "center",
+          padding: "0 24px",
+          margin: "-12px -24px"
         }
       }, /*#__PURE__*/React.createElement("span", {
         style: {

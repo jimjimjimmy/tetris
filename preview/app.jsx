@@ -3260,12 +3260,15 @@ function TetrisGame2P() {
               color:"#fff", opacity:0.5, textTransform:"uppercase",
             }}>{myCode}</span>
             <div
-              onPointerDown={()=>shareRoomCode(myCode)}
+              onClick={()=>shareRoomCode(myCode)}
               onTouchStart={e=>e.stopPropagation()}
               style={{
                 display:"flex", flexDirection:"column", alignItems:"center",
                 opacity:0.3, fontSize:10, letterSpacing:"3px",
                 fontWeight:600, textTransform:"uppercase", cursor:"pointer",
+                // 48px minimum touch target; negative margin keeps the layout unchanged.
+                minHeight:48, minWidth:48, boxSizing:"border-box", justifyContent:"center",
+                padding:"0 24px", margin:"-12px -24px",
               }}
             >
               <span style={{marginRight:"-3px"}}>Share your code</span>
